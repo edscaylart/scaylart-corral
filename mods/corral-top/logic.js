@@ -406,7 +406,7 @@ export function suggestSwitch(cards) {
 
 // One line, no control characters, at most `max` characters.
 export function oneLine(text, max = 200) {
-  const s = String(text ?? "").replace(/[\u0000-\u001f\u007f  ]+/g, " ").replace(/\s+/g, " ").trim();
+  const s = String(text ?? "").replace(/[\u0000-\u001f\u007f\u2028\u2029]+/g, " ").replace(/\s+/g, " ").trim();
   return s.length > max ? s.slice(0, max - 1) + "…" : s;
 }
 
