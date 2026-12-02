@@ -1,1 +1,13 @@
-{ "place": "none", "title": "Corral changes" }
+{
+  "$schema": "./mod.schema.json",
+  "version": "2.7.0",
+  "place": "none",
+  "size": 368,
+  "title": "Corral changes",
+  "overlay": {
+    "kind": "popup",
+    "width": 1,
+    "height": 1,
+    "frame": "none"
+  }
+}

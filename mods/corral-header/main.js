@@ -4,9 +4,9 @@
 
 import { View, div } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
-import { panes, spaces, agents, shared, props, run } from "herdr";
+import { panes, spaces, agents, shared, setShared, props, run } from "herdr";
 import * as alias from "./alias.js";
-import { tk, FONT, eyebrow, heading, statusChip, iconButton, hidden, ago, folderName as shownFolder } from "./ui.js";
+import { tk, FONT, eyebrow, heading, statusChip, iconButton, secondary, mono, hidden, ago, folderName as shownFolder } from "./ui.js";
 import { folderShort } from "./logic.js";
 
 const clean = (s) => (s ?? "").replace(/^[^\p{L}\p{N}\p{Ps}\p{Pi}]+/u, "").replace(/^\[ [!.] \] /, "").trim();
@@ -21,7 +21,9 @@ export default class Header extends View {
     const folder = (shared("space.folders")?.root ?? []).find((e) => e && typeof e === "object" && e.spaces?.includes(space?.id));
     const config = shared("corral.config");
     const agent = agents().find((a) => a.address === pane?.terminal);
-    const raw = pane?.name ?? (clean(pane?.title) || pane?.program?.name || "Terminal");
+    // A mod pane can publish its own head (corral-changes' diff tab does: the file and its folder).
+    const head = pane?.mod ? shared("pane-heads")?.[p.pane] : null;
+    const raw = head?.title ?? pane?.name ?? (clean(pane?.title) || pane?.program?.name || "Terminal");
     const title = hidden() ? alias.title(raw) : raw;
     const spaceName = space ? (hidden() ? alias.project(space.name) : space.name) : "";
     const folderName = folder ? shownFolder(folder.name) : null;
@@ -31,9 +33,16 @@ export default class Header extends View {
       .when(pane?.focused, (el) => el.border_l(2).border_color(c.accent))
       .on_click(() => p.pane && run("pane.focus", { pane: p.pane }))
       .child(v_flex().flex_1().min_w(0).gap(2)
-        .child(eyebrow([folderName, spaceName].filter(Boolean).join(" / ") || "Terminal"))
+        .child(eyebrow(head ? ["Changes", hidden() ? "" : head.detail].filter(Boolean).join(" / ") : [folderName, spaceName].filter(Boolean).join(" / ") || "Terminal"))
         .child(heading(title, 16)))
       .when(Boolean(status), (el) => el.child(statusChip(status, since ? ago(Date.now() - since) : "")))
+      .when(Boolean(head), (el) => el
+        .when(head.add > 0, (e) => e.child(mono(`+${head.add}`, 12, c.success)))
+        .when(head.del > 0, (e) => e.child(mono(`−${head.del}`, 12, c.danger)))
+        .when(pane?.mod === "corral-changes", (e) => {
+          const full = shared("corral-changes.full-file") === true;
+          return e.child(secondary("full-file", full ? "Changes only" : "Whole file", () => setShared("corral-changes.full-file", !full), { h: 24, size: 12 }));
+        }))
       .child(iconButton("split", "plus", () => run("pane.split", { pane: p.pane, direction: "right" }), { tip: "Split right" }))
       .child(iconButton("zoom", "arrow-up-right", () => run("pane.zoom", { pane: p.pane }), { tip: pane?.zoomed ? "Unzoom" : "Zoom" }))
       .child(iconButton("close", "x", () => run("pane.close", { pane: p.pane }), { tip: "Close pane" }));

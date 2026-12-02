@@ -79,12 +79,14 @@ The two theme files keep every text color at 4.5:1 or more. Light amber (3.4:1) 
   - Digits start that agent.
 - **Panels.** One at a time. Clicking the open one closes it. Each space remembers its panel. All panels follow the focused terminal's repository.
   - **Files**: lazy tree, ⌘P focuses the find field, Enter or a click previews read-only, M (accent) / A (success) / D (danger) marks, and a square on folders with changes.
-  - **Changes**:
-    - Changes / History tabs, the branch, and files with code and +/−.
-    - The selected file's diff in mono 12px on sunken: + success, − danger, @@ accent.
-    - The commit field and "Commit N files", which runs `git add -A -- <files>` and `git commit -m`.
-    - "Ask agent to write it": `hc send` asks the tab's agent to save a message to `.git/CORRAL_COMMIT_MSG`. The panel polls for 3 minutes, fills the field and deletes the file.
-    - History lists 60 commits. Click one for its diff.
+  - **Changes**: Better Changes 2.7.0 by Tawsif Aqib (its own RECIPE.md, github.com/munza/herdr-mods) restyled with Corral's tokens, renamed `corral-changes`:
+    - A 44px header with Changes and Commits tabs (28px, 2px corners, mono count badges), refresh and a ⋮ menu (Flat or Tree, Inline or Side by side).
+    - Groups Conflicts / Staged / Unstaged / Committed, with headings as eyebrows (danger for Conflicts), and Stage all / Unstage all.
+    - 28px rows, square, with the selected row raised and a 2px accent left edge. A mono status letter: A success, D and U danger, M accent. A mono `+N −N`, and a + or − button.
+    - The commit box: an 84px field (2px corners, line-strong border, 2px accent border when focused), a split button (brand fill when ready, raised otherwise) with Commit or Amend, and "Ask agent to write it".
+    - "Ask agent to write it": `hc send` asks the focused tab's agent to save a message to `<git dir>/CORRAL_COMMIT_MSG` (`git rev-parse --git-path`, so worktrees work). The box polls for 3 minutes, fills itself and deletes the file.
+    - Clicking a file opens one reusable centre tab per space with the diff on sunken, in the code font, syntax-coloured. Corral's pane header shows `CHANGES / <folder> · <group>`, the file, `+N −N` and a Whole file / Changes only toggle (shared `corral-changes.full-file`), and the diff drops its own row.
+    - The refresh icon dims while reading instead of spinning.
   - **PRs**:
     - Open / Mine / Review requested.
     - The current branch's PR is first, with an accent border, open, and its checks: circle-check "passed", circle-x "failed", ring "running", dot "skipped". Clicking a check opens its link.
@@ -158,7 +160,7 @@ The two theme files keep every text color at 4.5:1 or more. Light amber (3.4:1) 
 
 ## Done when
 
-- `herdr-app check` passes for every `mods/corral-*` folder, and `node --test tests/*.test.mjs` passes.
+- `herdr-app check` passes for every `mods/corral-*` folder, and `node --test tests/*.test.mjs tests/*.test.cjs` passes.
 - Switching to the layout shows the top bar, the sidebar with the waiting block and folders, the tab bar with Files / Changes / PRs / Issues, and the status bar, all in Bricolage, Instrument Sans and JetBrains Mono.
 - An agent started from the + menu as Claude Code work shows "· claude work" in the sidebar within 10s.
 - An agent that starts `hc run` children shows "hc N subagents" under it, and clicking a child opens its terminal window while the tab stays put.

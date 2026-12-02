@@ -22,7 +22,7 @@ A Herdr layout for running many coding agents across folders, accounts and machi
   - Panel buttons: Files, Changes, PRs and Issues, each with a count.
 - **Panels (400px).**
   - Files: a tree, fuzzy find (⌘P) and M/A marks.
-  - Changes: a diff, a commit field, and "Ask agent to write it".
+  - Changes: Corral's restyle of [Better Changes](https://github.com/munza/herdr-mods/tree/main/better-changes). Changes and Commits tabs, flat or tree lists grouped as Conflicts / Staged / Unstaged / Committed, stage and unstage per file or all, Commit or Amend, and "Ask agent to write it". Clicking a file opens its diff in one reusable centre tab, inline or side by side, syntax-coloured, with a Whole file toggle in the header.
   - PRs: the current branch's PR first, with its checks, "Send failure to agent" and "Open on GitHub".
   - Issues: "In this terminal", filters, search, sorting, and an issue view with "Hand to Claude Code".
 - **Dashboard.**
@@ -129,13 +129,14 @@ Mods are trusted code. Corral:
 ## Development
 
 ```sh
-node --test tests/*.test.mjs   # quota model, history stats, parsers, contrast, shared copies
+node --test tests/*.test.mjs tests/*.test.cjs   # quota model, history stats, parsers, contrast, shared copies, Changes with real git
 tools/sync.sh                  # copy shared/*.js into every mod after editing them
 tools/reload.sh                # load edited mods into a running Herdr
 ```
 
 ## Credits
 
+- [Better Changes](https://github.com/munza/herdr-mods) by Tawsif Aqib (Apache-2.0): the Changes panel and diff tab, restyled.
 - [herdr-issues](https://github.com/jankeesvw/herdr-issues) by Jankees van Woezik (MIT): the Issues panel's cache, sync, terminal mentions and gh actions.
 - [herdr-agent-usage](https://github.com/senna-lang/herdr-agent-usage) by senna (MIT): the quota model (bands, run-out projection), ported to JavaScript.
 - [herdr-powertools](https://github.com/stefanoginella/herdr-powertools) by Stefano Ginella (Apache-2.0): the folder model and the screenshot-mode name aliases, copied unchanged.

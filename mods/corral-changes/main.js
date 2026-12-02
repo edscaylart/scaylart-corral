@@ -1,213 +1,210 @@
-// Changes panel for the focused terminal's repository. Two tabs:
-//   Changes: the branch, the changed files with +/−, the diff of the selected file, a commit
-//            message field, "Commit N files" and "Ask agent to write it" (the tab's agent writes
-//            the message to .git/CORRAL_COMMIT_MSG and the field fills itself).
-//   History: the last commits; clicking one shows its diff.
-// Repository facts come from corral-core (shared "corral.repo").
+// Corral Changes: a Git sidebar, and the diff tab it opens in the centre. One
+// Modified from Better Changes 2.7.0 by Tawsif Aqib (Apache-2.0, github.com/munza/herdr-mods): see
+// NOTICE. Corral renamed it, restyled views/ui.js with its tokens, and added Ask agent to write it.
+// class plays both roles; shared("corral-changes.*") connects the copies.
+// The class is built from separate files, so a method used here may live in any of:
+//   git/repository.js   following the repository, the index, history, commit and amend
+//   views/sidebar.js    the tabs, options menu, file groups and commit views
+//   views/diff.js       opening a file in the centre tab, reading it, and drawing it
+//   views/pane-header.js  the header row above a pane
+// git/reads.js reads from Git, git/model.js parses its output, views/ui.js holds every look
+// but the token colours: syntax.js colours a diff's code, and Better Files has the same file.
+import { View } from "gpui-kit";
+import { TextareaState } from "gpui-base";
+import { props, shared, setShared, nextCommand, layout, run, notify, closeOverlay, checking } from "herdr";
+import { loadSettings, duration } from "./settings.js";
+import { followFileIcons } from "./file-icons.js";
+import { panelCommands } from "./panel.js";
+import { gitMethods } from "./git/repository.js";
+import { sidebarMethods } from "./views/sidebar.js";
+import { diffMethods } from "./views/diff.js";
+import { paneHeaderMethods } from "./views/pane-header.js";
 
-import { View, div } from "gpui-kit";
-import { v_flex, h_flex, InputState, Input } from "gpui-base";
-import { exec, readTextFile, shared, setShared, agents, focused, hc, notify } from "herdr";
-import { tk, FONT, icon, eyebrow, mono, primary, secondary, hidden } from "./ui.js";
-import { gitArgs, parseNumstat, parseDiff } from "./logic.js";
-import * as alias from "./alias.js";
+const CONTEXT_POLL_MS = 300;
+const STATUS_POLL_MS = 10000;
+// Preferences a person may change in the installed mod.json under `settings`.
+const DEFAULT_SETTINGS = {
+  refresh: { status: "10s" },
+  limits: { files: 1000, diff_lines: 1500, line_length: 4000, commits_per_page: 50 },
+  default: { view: "tree", diff: "inline" },
+  panel: { toggle: false },
+};
 
-const MSG = "CORRAL_COMMIT_MSG"; // inside the repository's git dir (a worktree has its own)
-const MAX_LINES = 1500;
-
-export default class Changes extends View {
-  init(_props, cx) {
-    this.tab = "changes";
-    this.stats = {};
-    this.selected = null;
-    this.diff = null;
-    this.log = [];
-    this.input = InputState.new({ placeholder: "Commit message" });
-    this.input.on("change", (_e, cx) => cx.notify());
-    this.input.on("submit", (_e, cx) => this.commit(cx));
-  }
-
-  repo() {
-    const r = shared("corral.repo");
-    return r?.root ? r : null;
-  }
-
-  git(args, opts = {}) {
-    const r = this.repo();
-    return exec("git", [...gitArgs(r.filters ?? []), ...args], { cwd: r.root, on: r.on, timeout: 20000, ...opts });
-  }
-
-  // +/− per file: numstat for tracked files, line counts for new ones.
-  refreshStats(cx, r) {
-    const key = `${r.on ?? ""}:${r.root}:${r.files.map((f) => f.path + f.code).join("|")}`;
-    if (key === this.statsKey) return;
-    this.statsKey = key;
-    cx.spawn(async (cx) => {
-      const out = {};
-      const ns = await this.git(["diff", "--no-ext-diff", "--no-textconv", "--numstat", "HEAD"]).catch(() => null);
-      Object.assign(out, parseNumstat(ns?.stdout ?? ""));
-      const fresh = r.files.filter((f) => f.code === "A" && !out[f.path]).slice(0, 60).map((f) => f.path);
-      if (fresh.length) {
-        const wc = await exec("sh", ["-c", 'for f; do [ -f "$f" ] && wc -l < "$f" || echo 0; done', "sh", ...fresh], { cwd: r.root, on: r.on }).catch(() => null);
-        (wc?.stdout ?? "").trim().split("\n").forEach((n, i) => { if (fresh[i]) out[fresh[i]] = { add: Number(n.trim()) || 0, del: 0 }; });
-      }
-      if (key === this.statsKey) { this.stats = out; cx.notify(); }
-    });
-  }
-
-  select(path, cx) {
-    const r = this.repo();
-    const f = r?.files.find((x) => x.path === path);
-    this.selected = path;
-    this.diff = null;
-    if (!f) return cx.notify();
-    cx.spawn(async (cx) => {
-      let lines;
-      if (f.code === "A" && !f.staged) {
-        const text = await readTextFile(`${r.root}/${path}`, { on: r.on }).catch(() => null);
-        lines = text === null ? [{ kind: "meta", text: "Cannot read this file" }]
-          : text.includes("\0") ? [{ kind: "meta", text: "Binary file" }]
-          : text.split("\n").slice(0, MAX_LINES).map((t) => ({ kind: "add", text: "+" + t }));
-      } else {
-        const d = await this.git(["diff", "--no-ext-diff", "--no-textconv", "HEAD", "--", path]).catch(() => null);
-        lines = parseDiff(d?.stdout ?? "", MAX_LINES);
-      }
-      if (this.selected === path) { this.diff = lines; cx.notify(); }
-    });
-    cx.notify();
-  }
-
-  loadLog(cx) {
-    cx.spawn(async (cx) => {
-      const r = await this.git(["log", "-n", "60", "--format=%h%x1f%s%x1f%an%x1f%cr"]).catch(() => null);
-      this.log = (r?.stdout ?? "").split("\n").filter(Boolean).map((l) => { const [hash, subject, author, when] = l.split("\x1f"); return { hash, subject, author, when }; });
-      cx.notify();
-    });
-  }
-
-  showCommit(hash, cx) {
-    this.selected = hash;
-    this.diff = null;
-    cx.spawn(async (cx) => {
-      const d = await this.git(["show", "--no-ext-diff", "--no-textconv", "--format=%h %s%n%an, %cr%n", "--patch", hash]).catch(() => null);
-      if (this.selected === hash) { this.diff = parseDiff(d?.stdout ?? "", MAX_LINES); cx.notify(); }
-    });
-    cx.notify();
-  }
-
-  commit(cx) {
-    const r = this.repo();
-    const msg = this.input.value().trim();
-    if (!r || !msg || !r.files.length) return;
-    this.busy = true;
-    cx.spawn(async (cx) => {
-      // The person's own commit: plain git, so their hooks run.
-      const add = await exec("git", ["add", "-A", "--", ...r.files.map((f) => f.path)], { cwd: r.root, on: r.on, timeout: 30000 }).catch((e) => ({ code: 1, stderr: String(e) }));
-      const done = add.code === 0 ? await exec("git", ["commit", "-m", msg], { cwd: r.root, on: r.on, timeout: 120000 }).catch((e) => ({ code: 1, stderr: String(e) })) : add;
-      this.busy = false;
-      if (done.code === 0) {
-        this.input.set_value("");
-        notify({ title: "Committed", body: msg, level: "success" });
-      } else notify({ title: "Commit failed", body: (done.stderr || done.stdout || "").trim().split("\n").slice(-3).join("\n"), level: "error" });
-      setShared("corral.repo.poke", Date.now());
-      cx.notify();
-    });
-    cx.notify();
-  }
-
-  // The agent of the focused tab writes the message; the field picks it up from .git/.
-  askAgent(cx) {
-    const r = this.repo();
-    const tab = focused()?.tab;
-    const agent = agents().find((a) => a.tab === tab && a.focused) ?? agents().find((a) => a.tab === tab);
-    if (!r || !agent) { notify({ title: "No agent in this tab", body: "Start an agent here, then ask again.", level: "warning" }); return; }
-    this.asking = true;
-    cx.spawn(async (cx) => {
-      const gp = await this.git(["rev-parse", "--path-format=absolute", "--git-path", MSG]).catch(() => null);
-      const file = gp?.code === 0 ? gp.stdout.trim() : `${r.root}/.git/${MSG}`;
-      const text = `Write a short commit message for the uncommitted changes in ${r.root} (git diff HEAD plus untracked files). Save only the message to ${file}. Do not commit.`;
-      await hc(["send", agent.address, text]).catch(() => null);
-      for (let i = 0; i < 90 && this.asking; i++) {
-        await cx.sleep(2000);
-        const msg = await readTextFile(file, { on: r.on }).catch(() => null);
-        if (msg && msg.trim()) {
-          this.input.set_value(msg.trim());
-          await exec("rm", ["-f", file], { on: r.on }).catch(() => null);
-          break;
-        }
-      }
-      this.asking = false;
-      cx.notify();
-    });
-    cx.notify();
-  }
-
-  diffView() {
-    const c = tk();
-    if (!this.selected) return div().flex_1().p(12).font_family(FONT.body).text_size(13).text_color(c.muted).child(this.tab === "changes" ? "Select a file to see its diff" : "Select a commit to see its diff");
-    if (!this.diff) return div().flex_1().p(12).font_family(FONT.body).text_size(13).text_color(c.muted).child("Loading diff…");
-    const color = { add: c.success, del: c.danger, hunk: c.accent, meta: c.muted, ctx: c.ink };
-    return v_flex().id("diff").flex_1().min_h(0).overflow_y_scrollbar().bg(c.sunken).py(6)
-      .children(this.diff.map((l, i) => div().id(`d${i}`).px(10).font_family(FONT.mono).font_medium().text_size(12).text_color(color[l.kind]).whitespace_nowrap().child(l.text || " ")));
-  }
-
-  render(cx) {
-    const c = tk();
-    const r = this.repo();
-    if (r) this.refreshStats(cx, r);
-    if (this.selected && this.tab === "changes" && r && !r.files.some((f) => f.path === this.selected)) { this.selected = null; this.diff = null; }
-
-    const seg = (id, label) => div().id(`tab-${id}`).h(26).px(10).flex().items_center().rounded(2)
-      .font_family(FONT.body).font_semibold().text_size(13)
-      .bg(this.tab === id ? c.raised : c.surface).border(1).border_color(this.tab === id ? c.line : c.surface)
-      .text_color(this.tab === id ? c.ink : c.muted)
-      .on_click((_e, cx) => { this.tab = id; this.selected = null; this.diff = null; if (id === "history") this.loadLog(cx); cx.notify(); })
-      .child(label);
-
-    const head = v_flex().flex_none().border_b(1).border_color(c.line)
-      .child(h_flex().h(44).px(12).gap(8).items_center().child(eyebrow("Changes")).child(div().flex_1()).child(seg("changes", "Changes")).child(seg("history", "History")))
-      .when(Boolean(r), (el) => el.child(h_flex().px(12).pb(10).gap(6).items_center()
-        .child(icon("git-branch", 14, c.muted))
-        .child(div().flex_1().min_w(0).truncate().font_family(FONT.mono).font_medium().text_size(12).text_color(c.ink).child(hidden() ? alias.branch(r.branch ?? "") : r.branch ?? "detached"))));
-
-    if (!r) return v_flex().size_full().bg(c.surface).child(head).child(div().p(12).font_family(FONT.body).text_size(13).text_color(c.muted).child("The focused terminal is not in a git repository"));
-
-    if (this.tab === "history") {
-      const list = v_flex().id("log").h(220).flex_none().overflow_y_scrollbar().border_b(1).border_color(c.line)
-        .children(this.log.map((e) => h_flex().id(`c-${e.hash}`).h(36).px(12).gap(8).items_center().flex_none()
-          .bg(this.selected === e.hash ? c.raised : c.surface).hover((s) => s.bg(c.raised))
-          .on_click((_e, cx) => this.showCommit(e.hash, cx))
-          .child(mono(e.hash, 11, c.accent))
-          .child(v_flex().flex_1().min_w(0)
-            .child(div().truncate().font_family(FONT.body).text_size(13).text_color(c.ink).child(e.subject))
-            .child(div().truncate().font_family(FONT.mono).font_medium().text_size(11).text_color(c.muted).child(`${hidden() ? "" : e.author + " · "}${e.when}`)))));
-      return v_flex().size_full().bg(c.surface).child(head).child(list).child(this.diffView());
-    }
-
-    const n = r.files.length;
-    const files = v_flex().id("files").max_h(240).flex_none().overflow_y_scrollbar().border_b(1).border_color(c.line)
-      .children(r.files.map((f) => {
-        const st = this.stats[f.path];
-        const codeColor = f.code === "A" ? c.success : f.code === "D" ? c.danger : c.accent;
-        return h_flex().id(`cf-${f.path}`).h(28).px(12).gap(8).items_center().flex_none()
-          .bg(this.selected === f.path ? c.raised : c.surface).hover((s) => s.bg(c.raised))
-          .on_click((_e, cx) => this.select(f.path, cx))
-          .child(div().w(12).font_family(FONT.mono).font_semibold().text_size(11).text_color(codeColor).child(f.code))
-          .child(div().flex_1().min_w(0).truncate().font_family(FONT.body).text_size(13).text_color(c.ink).child(f.path))
-          .when(Boolean(st), (el) => el
-            .child(mono(`+${st.add}`, 11, c.success))
-            .child(mono(`−${st.del}`, 11, c.danger)));
-      }))
-      .when(n === 0, (el) => el.child(div().p(12).font_family(FONT.body).text_size(13).text_color(c.muted).child("No changes")));
-
-    const msg = this.input.value().trim();
-    const commitBox = v_flex().flex_none().p(12).gap(8).border_t(1).border_color(c.line)
-      .child(h_flex().h(32).px(8).items_center().rounded(2).border(1).border_color(c.strong).bg(c.raised)
-        .child(Input.new(this.input).flex_1().font_family(FONT.body).text_size(13).text_color(c.ink)))
-      .child(h_flex().gap(8)
-        .child(primary("commit", this.busy ? "Committing…" : `Commit ${n} ${n === 1 ? "file" : "files"}`, (_e, cx) => this.commit(cx), { disabled: !msg || !n || this.busy }))
-        .child(secondary("ask", this.asking ? "Waiting for the agent…" : "Ask agent to write it", (_e, cx) => this.askAgent(cx), { disabled: !n || this.asking })));
-
-    return v_flex().size_full().bg(c.surface).child(head).child(files).child(this.diffView()).child(commitBox);
+function savedCollapsed() {
+  try {
+    const saved = JSON.parse(localStorage.getItem("collapsed") ?? "[]");
+    return Array.isArray(saved) ? saved.filter((scope) => typeof scope === "string") : [];
+  } catch {
+    return [];
   }
 }
+
+class BetterChanges extends View {
+  init(given, cx) {
+    const p = props() ?? given ?? {};
+    // Herdr hands a pane header its pane. One copy runs per pane, so it reads no Git.
+    if (p.pane) {
+      this.mode = "pane-header";
+      this.hovered = false;
+      return;
+    }
+    if (p.overlay) {
+      this.mode = "panel-key";
+      if (!checking()) this.runPanelKey(p.overlay, cx);
+      return;
+    }
+    this.mode = p.mode ?? "sidebar";
+    this.diffSpace = p.space;
+    this.source = p.source;
+    this.settings = DEFAULT_SETTINGS;
+    this.tab = localStorage.getItem("tab") === "commit" ? "commit" : "changes";
+    this.view = localStorage.getItem("view") === "flat" ? "flat" : "tree";
+    this.diffLayout =
+      shared("corral-changes.diff-layout") ??
+      (localStorage.getItem("diff-layout") === "split" ? "split" : "inline");
+    if (this.mode === "sidebar") setShared("corral-changes.diff-layout", this.diffLayout);
+    this.menuOpen = false;
+    this.menuFocus = cx.focus_handle();
+    this.closed = new Set();
+    this.collapsed = new Set(savedCollapsed());
+    this.files = [];
+    this.rows = [];
+    this.splitOffset = 0;
+    this.diffToken = 0;
+    this.resetCommits();
+    if (this.mode === "sidebar") this.initCommitBox(cx);
+
+    if (checking()) return;
+    this.restoreDiffSelection(p);
+    // Better Tabs draws this on the diff tab.
+    setShared("mod-icons", {
+      ...(shared("mod-icons") ?? {}),
+      "corral-changes": "mods/corral-changes/icons/file.svg",
+    });
+    followFileIcons(this, cx);
+    cx.timer.every(CONTEXT_POLL_MS, (cx) => this.follow(cx));
+    this.applySettings(cx);
+    cx.spawn(async (cx) => {
+      for (;;) this.command(await nextCommand(), cx);
+    });
+    this.refresh(cx);
+  }
+
+  close() {
+    this.stopWatching();
+  }
+
+  // `mod.open:corral-changes` from a key. `<mod>.<command>` can't reach a hidden
+  // panel, so a copy opens as an overlay for a moment and acts on the layout.
+  runPanelKey(overlay, cx) {
+    cx.spawn(async () => {
+      try {
+        const { settings } = await loadSettings("corral-changes", DEFAULT_SETTINGS);
+        const commands = panelCommands(layout(), "corral-changes", settings.panel.toggle);
+        if (commands) for (const [name, args] of commands) run(name, args);
+        else notify({ title: "Corral Changes isn't in this layout" });
+      } finally {
+        closeOverlay(overlay);
+      }
+    });
+  }
+
+  initCommitBox(cx) {
+    this.message = "";
+    this.messageRevision = 0;
+    this.commitMode = "commit";
+    this.commitMenuOpen = false;
+    this.commitMenuFocus = cx.focus_handle();
+    this.amendToken = 0;
+    this.amendLoading = false;
+    this.amendHead = null;
+    this.typing = false;
+    // Enter makes a new line here; only the button commits.
+    this.input = TextareaState.new({ placeholder: "Commit message", rows: 4 });
+    this.input.on("change", (_e, cx) => {
+      this.message = this.input.value();
+      this.messageRevision++;
+      cx.notify();
+    });
+    this.input.on("focus", (_e, cx) => {
+      this.typing = true;
+      cx.notify();
+    });
+    this.input.on("blur", (_e, cx) => {
+      this.typing = false;
+      cx.notify();
+    });
+  }
+
+  // Read the installed mod.json once, then start the status poll at its pace.
+  // The view and diff defaults apply only where nothing was chosen before.
+  applySettings(cx) {
+    cx.spawn(async (cx) => {
+      const { settings, problems } = await loadSettings("corral-changes", DEFAULT_SETTINGS);
+      for (const problem of problems) console.warn(`corral-changes mod.json settings: ${problem}`);
+      // A limit of zero would empty the panel, so it falls back like a bad value.
+      for (const key of Object.keys(settings.limits))
+        if (!(settings.limits[key] > 0)) settings.limits[key] = DEFAULT_SETTINGS.limits[key];
+      this.settings = settings;
+      if (localStorage.getItem("view") === null && ["tree", "flat"].includes(settings.default.view))
+        this.view = settings.default.view;
+      if (
+        this.mode === "sidebar" &&
+        localStorage.getItem("diff-layout") === null &&
+        ["inline", "split"].includes(settings.default.diff)
+      ) {
+        this.diffLayout = settings.default.diff;
+        setShared("corral-changes.diff-layout", this.diffLayout);
+      }
+      // A floor, so a bare number read as milliseconds cannot spin Git.
+      cx.timer.every(Math.max(1000, duration(settings.refresh.status, STATUS_POLL_MS)), (cx) =>
+        this.refresh(cx),
+      );
+      cx.notify();
+    });
+  }
+
+  // `corral-changes.<command>`, for keys.
+  command(command, cx) {
+    if (command === "refresh") this.refreshAll(cx);
+    if (command === "changes" || command === "commit") this.setTab(command, cx);
+    if (command === "flat" || command === "tree") this.setView(command, cx);
+    if (command === "inline" || command === "split") this.setDiffLayout(command, cx);
+    if (command.startsWith("open:")) {
+      const file = this.files.find((f) => f.path === command.slice(5));
+      if (file)
+        this.pick(file, file.conflict ? "conflict" : file.unstaged ? "unstaged" : "staged", cx);
+    }
+  }
+
+  follow(cx) {
+    const style = shared("corral-changes.diff-layout");
+    if (style && style !== this.diffLayout) {
+      this.diffLayout = style;
+      localStorage.setItem("diff-layout", style);
+      cx.notify();
+    }
+    if (this.contextKey() !== this.context) this.refresh(cx);
+    if (this.mode === "diff") {
+      this.syncSelection(cx);
+      if (this.root && this.path && this.shownFull !== this.fullFile()) this.loadDiff(cx);
+      this.publishHead();
+    }
+    const reload = shared("corral-changes.reload");
+    if (
+      reload &&
+      reload.at !== this.reload &&
+      reload.root === this.root &&
+      reload.on === (this.on ?? null) &&
+      !this.loading &&
+      !this.busy
+    ) {
+      this.reload = reload.at;
+      this.refresh(cx);
+    }
+  }
+}
+
+Object.assign(BetterChanges.prototype, gitMethods, sidebarMethods, diffMethods, paneHeaderMethods);
+
+export default BetterChanges;
