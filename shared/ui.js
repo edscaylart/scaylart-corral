@@ -5,6 +5,7 @@
 import { div, svg } from "gpui-kit";
 import { h_flex } from "gpui-base";
 import { settings, shared } from "herdr";
+export { ago } from "./logic.js";
 
 export const TOKENS = {
   dark: {
@@ -112,17 +113,6 @@ export function tag(text, color, opts = {}) {
 
 export function statusChip(status, time) {
   return tag(time ? `${WORD[status] ?? "idle"} · ${time}` : WORD[status] ?? "idle", statusColor(status), { mark: mark(status, 8) });
-}
-
-// "4m", "1h 12m", "3d".
-export function ago(ms) {
-  if (ms == null || !Number.isFinite(ms) || ms < 0) return "";
-  const m = Math.floor(ms / 60000);
-  if (m < 1) return "now";
-  if (m < 60) return `${m}m`;
-  const h = Math.floor(m / 60);
-  if (h < 24) return m % 60 ? `${h}h ${m % 60}m` : `${h}h`;
-  return `${Math.floor(h / 24)}d`;
 }
 
 // Screenshot mode: powertools' hide-names sets shared `names.hidden`.

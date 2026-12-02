@@ -1,0 +1,29 @@
+Corral (scaylart-corral)
+Copyright (c) 2026 Scaylart.Dev. MIT License, see LICENSE.
+
+This repository includes or adapts work from other projects. Each file named below
+carries a header saying where it comes from and, when changed, that Corral changed it.
+
+Apache License 2.0 (full text: LICENSES/Apache-2.0.txt)
+-------------------------------------------------------
+herdr-powertools, Copyright Stefano Ginella (https://github.com/stefanoginella/herdr-powertools),
+itself built on Herdr's shipped mods (https://github.com/herdrdev/herdr-app, Apache-2.0):
+  - mods/corral-sidebar/model.js       copied unchanged (spaces-sidebar/model.js)
+  - shared/alias.js (copied into every mods/corral-*/alias.js)  copied unchanged (alias.js)
+
+MIT License
+-----------
+herdr-issues, Copyright (c) 2026 Jankees van Woezik (https://github.com/jankeesvw/herdr-issues)
+herdr-agent-usage, Copyright (c) 2026 senna (https://github.com/senna-lang/herdr-agent-usage)
+
+SIL Open Font License 1.1 (LICENSES/OFL-*.txt)
+----------------------------------------------
+Bricolage Grotesque, Copyright The Bricolage Grotesque Project Authors (static 600 and 700 cuts)
+Instrument Sans, Copyright The Instrument Sans Project Authors (static 400 and 600 cuts)
+  mods/corral-top/fonts/*.ttf: static instances made from the Google Fonts variable fonts,
+  family names set so both weights share one family.
+
+ISC License (LICENSES/Lucide-ISC.txt)
+-------------------------------------
+Lucide icons, Copyright (c) Lucide Icons and Contributors
+  mods/corral-top/icons/*.svg: stroke width changed to 1.75.

@@ -1,15 +1,17 @@
-// Every Corral mod carries an identical copy of shared/ui.js (tools/sync.sh).
+// Every Corral mod carries identical copies of shared/*.js (tools/sync.sh).
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync, existsSync } from "node:fs";
 
 const root = new URL("../", import.meta.url);
-const shared = readFileSync(new URL("shared/ui.js", root), "utf8");
+const files = readdirSync(new URL("shared/", root)).filter((f) => f.endsWith(".js"));
 
-test("ui.js copies match shared/ui.js", () => {
+test("shared copies match shared/", () => {
   for (const d of readdirSync(new URL("mods/", root)).filter((n) => n.startsWith("corral-"))) {
-    const p = new URL(`mods/${d}/ui.js`, root);
-    if (!existsSync(p)) continue;
-    assert.equal(readFileSync(p, "utf8"), shared, `mods/${d}/ui.js is stale: run tools/sync.sh`);
+    for (const f of files) {
+      const p = new URL(`mods/${d}/${f}`, root);
+      assert.ok(existsSync(p), `mods/${d}/${f} is missing: run tools/sync.sh`);
+      assert.equal(readFileSync(p, "utf8"), readFileSync(new URL(`shared/${f}`, root), "utf8"), `mods/${d}/${f} is stale: run tools/sync.sh`);
+    }
   }
 });

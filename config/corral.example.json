@@ -1,0 +1,11 @@
+{
+  "folders": {
+    "Work": { "color": "tide", "short": "Work" },
+    "Personal": { "color": "amber", "short": "Personal" }
+  },
+  "accounts": [
+    { "id": "claude", "label": "Claude Code personal", "short": "claude", "kind": "claude", "configDir": "~/.claude", "folder": "Personal" },
+    { "id": "claude-work", "label": "Claude Code work", "short": "claude work", "kind": "claude", "configDir": "~/.claude-work", "folder": "Work", "run": "claude-work" },
+    { "id": "codex", "label": "Codex", "short": "codex", "kind": "codex", "home": "~/.codex" }
+  ]
+}
