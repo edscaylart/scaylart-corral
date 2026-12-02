@@ -8,7 +8,8 @@
 //   - follows the focused terminal's repository (branch, changed files) into shared
 //     "corral.repo" { cwd, on, root, branch, filters, files: [{ path, code }] } for the tab bar and panels;
 //   - every minute, that repository's open pull requests with their checks (gh) into shared
-//     "corral.prs" { slug, root, at, open: [...] } and the count into "corral.prs.count".
+//     "corral.prs" { slug, root, issues, at, open: [...] }, the count into "corral.prs.count" and
+//     the open issues count into "corral.issues.count".
 // It draws nothing.
 
 import { View, div } from "gpui-kit";
@@ -38,13 +39,15 @@ export default class Core extends View {
     cx.timer.every(60_000, (cx) => { if (window()?.visible !== false) this.prs(cx); });
   }
 
-  // gh's owner/name for a repository root, cached; null when it has no GitHub remote.
+  // gh's owner/name for a repository root and whether it has issues, cached; null without a GitHub remote.
   async slug(root, on) {
     const k = `${on ?? ""}:${root}`;
     if (k in this.slugs) return this.slugs[k];
-    const r = await exec("gh", ["repo", "view", "--json", "nameWithOwner", "-q", ".nameWithOwner"], { cwd: root, on, timeout: 15000 }).catch(() => null);
-    this.slugs[k] = r?.code === 0 ? r.stdout.trim() || null : null;
-    return this.slugs[k];
+    const r = await exec("gh", ["repo", "view", "--json", "nameWithOwner,hasIssuesEnabled"], { cwd: root, on, timeout: 15000 }).catch(() => null);
+    let v = null;
+    try { if (r?.code === 0) { const j = JSON.parse(r.stdout); v = { slug: j.nameWithOwner, issues: j.hasIssuesEnabled !== false }; } } catch { v = null; }
+    this.slugs[k] = v;
+    return v;
   }
 
   prs(cx) {
@@ -54,12 +57,18 @@ export default class Core extends View {
     cx.spawn(async () => {
       let next;
       try {
-        const slug = await this.slug(repo.root, repo.on);
+        const gh = await this.slug(repo.root, repo.on);
+        const slug = gh?.slug ?? null;
+        if (gh?.issues) {
+          const n = await exec("gh", ["issue", "list", "-R", slug, "--state", "open", "--limit", "500", "--json", "number", "-q", "length"], { on: repo.on, timeout: 30000 }).catch(() => null);
+          const count = n?.code === 0 ? Number(n.stdout.trim()) : null;
+          if (shared("corral.issues.count") !== count) setShared("corral.issues.count", count);
+        } else if (shared("corral.issues.count") != null) setShared("corral.issues.count", null);
         if (!slug) next = { root: repo.root, slug: null, at: Date.now(), open: [], error: "No GitHub remote" };
         else {
           const r = await exec("gh", ["pr", "list", "-R", slug, "--state", "open", "--limit", "100", "--json", PR_FIELDS], { on: repo.on, timeout: 30000 });
           if (r.code !== 0) next = { root: repo.root, slug, at: Date.now(), open: [], error: (r.stderr || "gh failed").trim().split("\n")[0] };
-          else next = { root: repo.root, slug, at: Date.now(), open: JSON.parse(r.stdout).map(compactPr) };
+          else next = { root: repo.root, slug, issues: gh.issues, at: Date.now(), open: JSON.parse(r.stdout).map(compactPr) };
         }
       } catch (e) { next = { root: repo.root, slug: null, at: Date.now(), open: [], error: String(e.message ?? e) }; }
       this.prBusy = false;

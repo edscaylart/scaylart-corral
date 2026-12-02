@@ -129,3 +129,10 @@ test("gitArgs switches off every filter the repo config names", () => {
   const args = gitArgs(names);
   assert.ok(args.includes("filter.evil.process=") && args.includes("filter.lfs.clean=") && args.includes("core.fsmonitor=false"));
 });
+
+import { mentions } from "../shared/logic.js";
+test("mentions finds #numbers and this repo's links, newest line first", () => {
+  const text = "fixed #12 today\nsee https://github.com/o/r.x/issues/40 and #7\ncolor &#39; and a/#5 and #abc";
+  assert.deepEqual(mentions(text, "o/r.x"), [40, 7, 12]);
+  assert.deepEqual(mentions("https://github.com/other/repo/issues/9", "o/r"), []);
+});

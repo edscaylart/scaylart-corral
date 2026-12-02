@@ -136,6 +136,13 @@
                               "content": {
                                 "mod": "corral-prs"
                               }
+                            },
+                            {
+                              "id": "issues",
+                              "type": "block",
+                              "content": {
+                                "mod": "corral-issues"
+                              }
                             }
                           ]
                         }

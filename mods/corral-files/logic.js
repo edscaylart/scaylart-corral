@@ -269,3 +269,19 @@ export function ci(rollup) {
 }
 
 export const CI_WORD = { failed: "failing", running: "running", passed: "passing", none: "no checks" };
+
+// ---------- issues ----------
+
+// #123 and links to this repo's issues and pull requests in terminal text, the newest (lowest)
+// line first. From herdr-issues by Jankees van Woezik (MIT).
+export function mentions(text, repo) {
+  const found = [];
+  const pattern = new RegExp(`(?:^|[^\\w&/#])#(\\d{1,5})(?![\\w-])|github\\.com/${String(repo).replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}/(?:issues|pull)/(\\d+)`, "g");
+  for (const line of String(text ?? "").split("\n").reverse()) {
+    for (const m of line.matchAll(pattern)) {
+      const n = Number(m[1] ?? m[2]);
+      if (!found.includes(n)) found.push(n);
+    }
+  }
+  return found;
+}
