@@ -13,7 +13,7 @@ import { v_flex, h_flex, InputState, Input, TextareaState, Textarea, TextView } 
 import { exec, hc, shared, setShared, focused, spaces, run, layout, openOverlay, closeOverlay, props, appHome, notify } from "herdr";
 import * as fs from "fs/promises";
 import { tk, FONT, icon, eyebrow, mono, primary, secondary, iconButton, tag, hidden, ago } from "./ui.js";
-import { mentions } from "./logic.js";
+import { mentions, oneLine, safeMarkdown } from "./logic.js";
 import * as alias from "./alias.js";
 
 export const FIELDS = "number,title,body,author,state,stateReason,labels,assignees,createdAt,updatedAt,comments,url";
@@ -308,12 +308,12 @@ export default class Issues extends View {
   }
 
   // claude "fix #N: <title>": the title goes in as the agent's first message (task), never
-  // through the shell, since anyone can write an issue title.
+  // through the shell, and as one cleaned line, since anyone can write an issue title.
   handToClaude() {
     const i = this.issue;
     const space = spaces().find((s) => s.active);
     closeOverlay(props().overlay);
-    run("tab.new", { name: `#${i.number}`, space: space?.id, folder: this.root ?? undefined, argv: ["claude"], task: `fix #${i.number}: ${i.title}` });
+    run("tab.new", { name: `#${i.number}`, space: space?.id, folder: this.root ?? undefined, argv: ["claude"], task: `fix #${i.number}: ${oneLine(i.title)}` });
   }
 
   renderViewer(cx) {
@@ -331,7 +331,7 @@ export default class Issues extends View {
     const who = (u) => (hidden() ? "someone" : u?.login ?? "ghost");
     const linked = (i.closedByPullRequestsReferences ?? []).map((pr) => `#${pr.number}`).join(", ");
     const meta = (label, value) => v_flex().gap(4).child(eyebrow(label, c.muted)).child(div().font_family(FONT.body).text_size(13).text_color(c.ink).child(value));
-    const body = (text) => TextView.markdown(`b-${this.number}-${text.length}`, hidden() ? "Text hidden for screenshots." : text || "_No description._").raw_html(false).font_family(FONT.body).text_size(13).text_color(c.ink);
+    const body = (text) => TextView.markdown(`b-${this.number}-${text.length}`, hidden() ? "Text hidden for screenshots." : safeMarkdown(text) || "_No description._").raw_html(false).font_family(FONT.body).text_size(13).text_color(c.ink);
 
     const comments = (i.comments ?? []).map((m, n) => v_flex().id(`cm-${n}`).p(12).gap(6).flex_none().bg(c.raised).border(1).border_color(c.line)
       .child(h_flex().gap(8).child(mono(who(m.author), 11, c.accent)).child(mono(since(m.createdAt), 11)))

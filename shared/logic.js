@@ -285,3 +285,139 @@ export function mentions(text, repo) {
   }
   return found;
 }
+
+// ---------- agent usage (quota) ----------
+// The model follows herdr-agent-usage by senna (MIT): % left = 100 - used, tone by what's left
+// (>= 50 success, >= 20 amber, else danger), and a run-out warning only when the window would
+// empty before it resets.
+
+const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+
+export function tone(left) {
+  return left >= 50 ? "success" : left >= 20 ? "amber" : "danger";
+}
+
+export const PLAN = { claude_max: "Max", claude_pro: "Pro", claude_team: "Team", claude_enterprise: "Enterprise", plus: "Plus", pro: "Pro", team: "Team", free: "Free" };
+
+// Least-squares slope of used% per minute over recent samples [[ms, used]]: needs at least
+// 3 samples spanning 3 minutes within the last 20; null otherwise or when not rising.
+export function recentRate(samples, now) {
+  const s = (samples ?? []).filter(([t]) => now - t <= 20 * 60000);
+  if (s.length < 3 || (s.at(-1)[0] - s[0][0]) < 3 * 60000) return null;
+  const xs = s.map(([t]) => t / 60000), ys = s.map(([, u]) => u);
+  const mx = xs.reduce((a, b) => a + b, 0) / xs.length, my = ys.reduce((a, b) => a + b, 0) / ys.length;
+  let num = 0, den = 0;
+  for (let i = 0; i < xs.length; i++) { num += (xs[i] - mx) * (ys[i] - my); den += (xs[i] - mx) ** 2; }
+  const slope = den ? num / den : 0;
+  return slope > 0 ? slope : null;
+}
+
+// Long windows: what's used spread over the time elapsed, at least 12 hours of it.
+export function averageRate(used, windowMin, resetInMin) {
+  if (!(used > 0)) return null;
+  const elapsed = clamp(windowMin - resetInMin, 720, windowMin);
+  return used / elapsed;
+}
+
+// One window: { used (0-100), resetsAt (ms), windowMin } to what the Dashboard shows.
+export function windowView(w, now, samples) {
+  if (!w || !Number.isFinite(w.used)) return null;
+  const used = clamp(w.used, 0, 100);
+  const left = Math.round(100 - used);
+  const resetIn = Math.max(0, (w.resetsAt ?? now) - now);
+  const resetMin = resetIn / 60000;
+  const rate = w.windowMin <= 360 ? recentRate(samples, now) : averageRate(used, w.windowMin, resetMin);
+  let runOut = null;
+  if (left <= 0) runOut = 0;
+  else if (rate) {
+    const minutes = (100 - used) / rate;
+    if (minutes < resetMin) runOut = minutes * 60000;
+  }
+  return { used, left, resetIn, tone: tone(left), runOut };
+}
+
+// Claude Code's statusLine payload saved by tools/claude-limits.mjs.
+export function claudeFromStatusline(text) {
+  try {
+    const j = JSON.parse(text);
+    const w = (x, min) => (x && Number.isFinite(x.usedPercentage) ? { used: x.usedPercentage, resetsAt: x.resetsAt * 1000, windowMin: min } : null);
+    return { fiveHour: w(j.fiveHour, 300), sevenDay: w(j.sevenDay, 10080), at: j.fetchedAtMs ?? 0, source: "statusline" };
+  } catch { return null; }
+}
+
+// ~/.claude.json's cachedUsageUtilization (refreshed by Claude Code now and then) and its plan.
+export function claudeFromJson(text) {
+  try {
+    const j = JSON.parse(text);
+    const c = j.cachedUsageUtilization;
+    const w = (x, min) => (x && Number.isFinite(x.utilization) ? { used: x.utilization, resetsAt: Date.parse(x.resets_at), windowMin: min } : null);
+    return {
+      fiveHour: w(c?.utilization?.five_hour, 300), sevenDay: w(c?.utilization?.seven_day, 10080),
+      at: c?.fetchedAtMs ?? 0, source: "claude.json",
+      plan: PLAN[j.oauthAccount?.organizationType] ?? null,
+    };
+  } catch { return null; }
+}
+
+// The last rate_limits in Codex session lines (newest wins).
+export function codexFromLines(text) {
+  let best = null;
+  for (const line of String(text ?? "").split("\n")) {
+    if (!line.includes("rate_limits")) continue;
+    try {
+      const j = JSON.parse(line);
+      const p = j.payload ?? {};
+      const r = p.rate_limits ?? p.info?.rate_limits;
+      if (!r) continue;
+      const w = (x) => (x && Number.isFinite(x.used_percent) ? { used: x.used_percent, resetsAt: x.resets_at * 1000, windowMin: x.window_minutes } : null);
+      best = { fiveHour: w(r.primary), sevenDay: w(r.secondary), at: Date.parse(j.timestamp) || 0, plan: PLAN[r.plan_type ?? p.plan_type] ?? null, source: "codex" };
+    } catch { /* a cut line at the start of the tail */ }
+  }
+  return best;
+}
+
+// Newest reading wins; the plan comes from wherever it's known.
+export function newest(...readings) {
+  const list = readings.filter(Boolean);
+  if (!list.length) return null;
+  const best = list.reduce((a, b) => ((b.at ?? 0) > (a.at ?? 0) ? b : a));
+  return { ...best, plan: best.plan ?? list.find((r) => r.plan)?.plan ?? null };
+}
+
+// "Runs out in about 40m"
+export function runOutText(ms) {
+  if (ms == null) return null;
+  if (ms <= 0) return "Ran out";
+  return `Runs out in about ${ago(ms)}`;
+}
+
+// A low account's agents can move to another account of the same kind with room:
+// { from, to } when `from` has < 20% of its 5h window left and `to` has >= 50%.
+export function suggestSwitch(cards) {
+  for (const a of cards) {
+    if (!a.fiveHour || a.fiveHour.left >= 20 || !a.folder) continue;
+    const to = cards.find((b) => b !== a && b.kind === a.kind && b.fiveHour && b.fiveHour.left >= 50);
+    if (to) return { from: a, to };
+  }
+  return null;
+}
+
+// ---------- untrusted text (issue titles and bodies come from anyone) ----------
+
+// One line, no control characters, at most `max` characters.
+export function oneLine(text, max = 200) {
+  const s = String(text ?? "").replace(/[\u0000-\u001f\u007f  ]+/g, " ").replace(/\s+/g, " ").trim();
+  return s.length > max ? s.slice(0, max - 1) + "…" : s;
+}
+
+// Markdown whose only clickable links are http(s): other [text](url) links become their text,
+// and bare scheme:// or file: URLs outside code become code spans (not autolinked).
+export function safeMarkdown(md) {
+  return String(md ?? "").split(/(```[\s\S]*?```|`[^`\n]*`)/).map((part, n) => {
+    if (n % 2) return part;
+    return part
+      .replace(/!?\[([^\]]*)\]\(\s*<?([^)\s>]+)>?(?:\s+"[^"]*")?\s*\)/g, (m, text, url) => (/^https?:\/\//i.test(url) ? m.replace(/^!/, "") : text))
+      .replace(/<([a-z][a-z0-9+.-]*:[^>\s]+)>/gi, (m, url) => (/^https?:\/\//i.test(url) ? m : `\`${url}\``))
+      .replace(/(^|[\s(])((?!https?:)[a-z][a-z0-9+.-]*:\/\/[^\s)]+|file:[^\s)]+)/gi, (_m, pre, url) => `${pre}\`${url}\``);
+  }).join("");
+}

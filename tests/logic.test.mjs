@@ -136,3 +136,17 @@ test("mentions finds #numbers and this repo's links, newest line first", () => {
   assert.deepEqual(mentions(text, "o/r.x"), [40, 7, 12]);
   assert.deepEqual(mentions("https://github.com/other/repo/issues/9", "o/r"), []);
 });
+
+import { oneLine, safeMarkdown } from "../shared/logic.js";
+test("untrusted text: oneLine and safeMarkdown", () => {
+  assert.equal(oneLine("fix\nthis\u0007 now\r\nplease"), "fix this now please");
+  assert.equal(oneLine("x".repeat(300)).length, 200);
+  const md = "[ok](https://a.b/c) [bad](file:///etc/passwd) [js](javascript:alert(1)) <vscode://x/y> ssh://host/x `file:///kept` ![img](https://i/x.png)";
+  const out = safeMarkdown(md);
+  assert.ok(out.includes("[ok](https://a.b/c)"));
+  assert.ok(!out.includes("(file:///etc/passwd)") && out.includes("bad"));
+  assert.ok(!out.includes("javascript:alert"));
+  assert.ok(out.includes("`vscode://x/y`") && out.includes("`ssh://host/x`"));
+  assert.ok(out.includes("`file:///kept`"));
+  assert.ok(out.includes("[img](https://i/x.png)") && !out.includes("![img]"));
+});
