@@ -130,3 +130,38 @@ export function track(prev, list, now) {
   if (Object.keys(prev).some((k) => !(k in next))) changed = true;
   return { map: changed ? next : prev, moves };
 }
+
+// ---------- git ----------
+
+// `git status --porcelain=v1 -z --no-renames` to [{ path, code, staged }]: code A (added or
+// untracked), D (deleted) or M (anything else changed); staged when the index has the change.
+export function parseStatus(text) {
+  const out = [];
+  for (const entry of String(text ?? "").split("\0")) {
+    if (entry.length < 4) continue;
+    const x = entry[0], y = entry[1], path = entry.slice(3);
+    const code = x === "?" || x === "A" ? "A" : x === "D" || y === "D" ? "D" : "M";
+    out.push({ path, code, staged: x !== " " && x !== "?" });
+  }
+  return out;
+}
+
+// ---------- the + menu ----------
+
+const FALLBACK = { claude: "Claude Code", codex: "Codex", opencode: "OpenCode", antigravity: "Antigravity" };
+
+// knownAgents() to the + menu's order: Claude Code, each extra Claude account with a `run`
+// (config), Codex, OpenCode, Antigravity (`numbered`, 1 to 5 first); the other installed ones
+// after (`others`). An agent Herdr doesn't list at all shows as not installed.
+export function pickAgents(known, accounts) {
+  const extra = (accounts ?? []).filter((a) => a.kind === "claude" && a.run).map((a) => ({ key: a.run, name: a.label }));
+  const want = [{ key: "claude" }, ...extra, { key: "codex" }, { key: "opencode" }, { key: "antigravity" }];
+  const used = new Set();
+  const numbered = want.map((w) => {
+    const hit = (known ?? []).find((k) => k.key === w.key || k.run?.[0] === w.key);
+    if (hit) { used.add(hit.key); return hit; }
+    return { key: w.key, name: w.name ?? FALLBACK[w.key] ?? w.key, run: [w.key], installed: false, icon: null, tint: false };
+  });
+  const others = (known ?? []).filter((k) => k.installed && !used.has(k.key));
+  return { numbered, others };
+}

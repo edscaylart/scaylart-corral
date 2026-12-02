@@ -4,12 +4,14 @@
 //   - works out which account each agent runs as (its process's CLAUDE_CONFIG_DIR or
 //     CODEX_HOME, read with `ps`) into shared "corral.accounts" { address: accountId };
 //   - keeps since when each agent has its status in shared "corral.since" and appends every
-//     change to data/corral/history.jsonl (the Dashboard's charts read it).
+//     change to data/corral/history.jsonl (the Dashboard's charts read it);
+//   - follows the focused terminal's repository (branch, changed files) into shared
+//     "corral.repo" { cwd, on, root, branch, files: [{ path, code }] } for the tab bar and panels.
 // It draws nothing.
 
 import { View, div } from "gpui-kit";
-import { agents, appHome, checking, exec, home, readTextFile, setShared, shared, spaces, watchFolder } from "herdr";
-import { parseConfig, parsePs, accountFor, track } from "./logic.js";
+import { agents, appHome, checking, exec, focused, home, readTextFile, setShared, shared, spaces, watchFolder, window } from "herdr";
+import { parseConfig, parsePs, accountFor, track, parseStatus } from "./logic.js";
 
 const FOLDERS = "space.folders";
 
@@ -27,6 +29,34 @@ export default class Core extends View {
     });
     this.scan(cx);
     cx.timer.every(10_000, (cx) => this.scan(cx));
+    cx.timer.every(8_000, (cx) => { if (window()?.visible !== false) this.repo(cx, true); });
+  }
+
+  // The focused terminal's repository; `force` re-reads it even when the folder didn't change.
+  repo(cx, force) {
+    const f = focused();
+    const space = spaces().find((s) => s.active);
+    const cwd = f?.cwd ?? null, on = space?.machine ?? null;
+    const key = `${on ?? ""}:${cwd ?? ""}`;
+    if (!force && key === this.repoKey) return;
+    this.repoKey = key;
+    if (this.repoBusy) return;
+    this.repoBusy = true;
+    cx.spawn(async () => {
+      let next = { cwd, on, root: null, branch: null, files: [] };
+      try {
+        if (cwd) {
+          const head = await exec("git", ["rev-parse", "--show-toplevel", "--abbrev-ref", "HEAD"], { cwd, on, timeout: 5000 });
+          if (head.code === 0) {
+            const [root, branch] = head.stdout.trim().split("\n");
+            const st = await exec("git", ["status", "--porcelain=v1", "-z", "--no-renames", "--untracked-files=all"], { cwd: root, on, timeout: 10000 });
+            next = { cwd, on, root, branch, files: st.code === 0 ? parseStatus(st.stdout) : [] };
+          }
+        }
+      } catch { /* not a repo, or the machine is away */ }
+      this.repoBusy = false;
+      if (JSON.stringify(next) !== JSON.stringify(shared("corral.repo"))) setShared("corral.repo", next);
+    });
   }
 
   async loadConfig(cx) {
@@ -68,7 +98,8 @@ export default class Core extends View {
     exec("sh", ["-c", 'mkdir -p "$(dirname "$1")" && printf "%s" "$2" >> "$1"', "sh", `${this.dir}/history.jsonl`, lines]).catch(() => {});
   }
 
-  render() {
+  render(cx) {
+    this.repo(cx, false);
     const tabs = Object.fromEntries(spaces().flatMap((s) => s.tabs.map((t) => [t.id, t])));
     const list = agents().map((a) => {
       const t = tabs[a.tab];

@@ -69,7 +69,7 @@
                     "px": 40
                   },
                   "content": {
-                    "mod": "tabs"
+                    "mod": "corral-tabs"
                   }
                 },
                 {

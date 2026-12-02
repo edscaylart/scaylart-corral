@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { parsePs, accountFor, parseConfig, summary, subSummary, track, folderColor, ago } from "../shared/logic.js";
+import { parsePs, accountFor, parseConfig, summary, subSummary, track, folderColor, ago, parseStatus } from "../shared/logic.js";
 
 const HOME = "/Users/me";
 const accounts = [
@@ -70,4 +70,25 @@ test("ago", () => {
   assert.equal(ago(4 * 60_000), "4m");
   assert.equal(ago(72 * 60_000), "1h 12m");
   assert.equal(ago(50 * 3600_000), "2d");
+});
+
+test("parseStatus reads porcelain -z", () => {
+  const out = parseStatus(" M src/a.js\0?? new.txt\0A  added.js\0 D gone.js\0MM both.js\0");
+  assert.deepEqual(out.map((f) => [f.path, f.code, f.staged]), [
+    ["src/a.js", "M", false], ["new.txt", "A", false], ["added.js", "A", true], ["gone.js", "D", false], ["both.js", "M", true],
+  ]);
+});
+
+import { pickAgents } from "../shared/logic.js";
+test("pickAgents orders the + menu and marks missing agents", () => {
+  const known = [
+    { key: "codex", name: "Codex", run: ["codex", "--no-daemon"], installed: true },
+    { key: "claude", name: "Claude Code", run: ["claude"], installed: true },
+    { key: "pi", name: "Pi", run: ["pi"], installed: true },
+    { key: "claude-work", name: "Claude Code work", run: ["claude-work"], installed: true },
+    { key: "opencode", name: "OpenCode", run: ["opencode"], installed: false },
+  ];
+  const { numbered, others } = pickAgents(known, [{ id: "x", kind: "claude", run: "claude-work", label: "Claude Code work" }]);
+  assert.deepEqual(numbered.map((a) => [a.key, a.installed]), [["claude", true], ["claude-work", true], ["codex", true], ["opencode", false], ["antigravity", false]]);
+  assert.deepEqual(others.map((a) => a.key), ["pi"]);
 });
