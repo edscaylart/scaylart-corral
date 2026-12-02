@@ -76,13 +76,14 @@ for section, binds in ours.items():
 if not added:
     print("keys  nothing to add")
 else:
-    shutil.copyfile(theirs_path, theirs_path + ".bak")
+    if not os.path.exists(theirs_path + ".bak"):
+        shutil.copyfile(theirs_path, theirs_path + ".bak")  # the file before Corral, kept once
     tmp = theirs_path + ".tmp"
     with open(tmp, "w") as f:
         json.dump(theirs, f, indent=2, ensure_ascii=False)
         f.write("\n")
     os.replace(tmp, theirs_path)
-    print(f"keys  added {len(added)} (previous file saved as keys.json.bak)")
+    print(f"keys  added {len(added)} (your file from before Corral is keys.json.bak)")
 for k in kept:
     print("keys  kept", k)
 PY

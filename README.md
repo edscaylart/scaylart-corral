@@ -54,7 +54,7 @@ cd ~/Developer/herdr/scaylart-corral
 `install.sh` does the following:
 - Symlinks the layout, both themes and every `mods/corral-*` folder into `~/.config/herdr-app` (or `$HERDR_APP_HOME`).
 - Never overwrites a file or mod that already exists.
-- Merges `keys.json`. It keeps every key you already bound and saves your previous file as `keys.json.bak`.
+- Merges `keys.json`. It keeps every key you already bound, and saves your file from before Corral as `keys.json.bak` (once; later runs leave it alone).
 - Creates `data/corral/config.json` from the example when you have none.
 - Checks every mod, then switches to Corral. `ctrl-shift-l` switches back.
 

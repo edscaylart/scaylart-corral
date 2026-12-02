@@ -40,7 +40,10 @@ export default class NewMenu extends View {
     return pickAgents(this.agents, shared("corral.config")?.accounts ?? []);
   }
 
+  // One start per menu: the keys.json binding and the menu's own key handler can both see a digit.
   start(agent) {
+    if (this.started) return;
+    this.started = true;
     const space = spaces().find((s) => s.active);
     closeOverlay(props().overlay);
     run("tab.new", { name: agent.name, space: space?.id, argv: agent.run });

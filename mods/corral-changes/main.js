@@ -12,7 +12,7 @@ import { tk, FONT, icon, eyebrow, mono, primary, secondary, hidden } from "./ui.
 import { gitArgs, parseNumstat, parseDiff } from "./logic.js";
 import * as alias from "./alias.js";
 
-const MSG = ".git/CORRAL_COMMIT_MSG";
+const MSG = "CORRAL_COMMIT_MSG"; // inside the repository's git dir (a worktree has its own)
 const MAX_LINES = 1500;
 
 export default class Changes extends View {
@@ -121,16 +121,18 @@ export default class Changes extends View {
     const tab = focused()?.tab;
     const agent = agents().find((a) => a.tab === tab && a.focused) ?? agents().find((a) => a.tab === tab);
     if (!r || !agent) { notify({ title: "No agent in this tab", body: "Start an agent here, then ask again.", level: "warning" }); return; }
-    const text = `Write a short commit message for the uncommitted changes in ${r.root} (git diff HEAD plus untracked files). Save only the message to ${r.root}/${MSG}. Do not commit.`;
     this.asking = true;
     cx.spawn(async (cx) => {
+      const gp = await this.git(["rev-parse", "--path-format=absolute", "--git-path", MSG]).catch(() => null);
+      const file = gp?.code === 0 ? gp.stdout.trim() : `${r.root}/.git/${MSG}`;
+      const text = `Write a short commit message for the uncommitted changes in ${r.root} (git diff HEAD plus untracked files). Save only the message to ${file}. Do not commit.`;
       await hc(["send", agent.address, text]).catch(() => null);
       for (let i = 0; i < 90 && this.asking; i++) {
         await cx.sleep(2000);
-        const msg = await readTextFile(`${r.root}/${MSG}`, { on: r.on }).catch(() => null);
+        const msg = await readTextFile(file, { on: r.on }).catch(() => null);
         if (msg && msg.trim()) {
           this.input.set_value(msg.trim());
-          await exec("rm", ["-f", `${r.root}/${MSG}`], { on: r.on }).catch(() => null);
+          await exec("rm", ["-f", file], { on: r.on }).catch(() => null);
           break;
         }
       }
@@ -203,8 +205,8 @@ export default class Changes extends View {
       .child(h_flex().h(32).px(8).items_center().rounded(2).border(1).border_color(c.strong).bg(c.raised)
         .child(Input.new(this.input).flex_1().font_family(FONT.body).text_size(13).text_color(c.ink)))
       .child(h_flex().gap(8)
-        .child(primary("commit", this.busy ? "Committing…" : `Commit ${n} ${n === 1 ? "file" : "files"}`, () => this.commit(cx), { disabled: !msg || !n || this.busy }))
-        .child(secondary("ask", this.asking ? "Waiting for the agent…" : "Ask agent to write it", () => this.askAgent(cx), { disabled: !n || this.asking })));
+        .child(primary("commit", this.busy ? "Committing…" : `Commit ${n} ${n === 1 ? "file" : "files"}`, (_e, cx) => this.commit(cx), { disabled: !msg || !n || this.busy }))
+        .child(secondary("ask", this.asking ? "Waiting for the agent…" : "Ask agent to write it", (_e, cx) => this.askAgent(cx), { disabled: !n || this.asking })));
 
     return v_flex().size_full().bg(c.surface).child(head).child(files).child(this.diffView()).child(commitBox);
   }
