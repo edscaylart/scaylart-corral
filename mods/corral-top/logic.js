@@ -404,14 +404,15 @@ export function suggestSwitch(cards) {
 
 // ---------- untrusted text (issue titles and bodies come from anyone) ----------
 
-// One line, no control characters, at most `max` characters.
+// One line, no control or format characters (bidi marks included), at most `max` characters.
 export function oneLine(text, max = 200) {
-  const s = String(text ?? "").replace(/[\u0000-\u001f\u007f\u2028\u2029]+/g, " ").replace(/\s+/g, " ").trim();
+  const s = String(text ?? "").replace(/[\p{C}\u2028\u2029]+/gu, " ").replace(/\s+/g, " ").trim();
   return s.length > max ? s.slice(0, max - 1) + "…" : s;
 }
 
 // Markdown whose only clickable links are http(s): other [text](url) links become their text,
-// and bare scheme:// or file: URLs outside code become code spans (not autolinked).
+// and bare scheme:// or file: URLs outside code become code spans (not autolinked). A second
+// layer only: the view's on_link_click opens http(s) and nothing else.
 export function safeMarkdown(md) {
   return String(md ?? "").split(/(```[\s\S]*?```|`[^`\n]*`)/).map((part, n) => {
     if (n % 2) return part;
@@ -420,4 +421,74 @@ export function safeMarkdown(md) {
       .replace(/<([a-z][a-z0-9+.-]*:[^>\s]+)>/gi, (m, url) => (/^https?:\/\//i.test(url) ? m : `\`${url}\``))
       .replace(/(^|[\s(])((?!https?:)[a-z][a-z0-9+.-]*:\/\/[^\s)]+|file:[^\s)]+)/gi, (_m, pre, url) => `${pre}\`${url}\``);
   }).join("");
+}
+
+// ---------- history (data/corral/history.jsonl, written by corral-core) ----------
+
+export function parseHistory(text) {
+  const out = [];
+  for (const line of String(text ?? "").split("\n")) {
+    if (!line.trim()) continue;
+    try { const e = JSON.parse(line); if (Number.isFinite(e.t) && e.a && e.to) out.push(e); } catch { /* a cut first line */ }
+  }
+  return out.sort((a, b) => a.t - b.t);
+}
+
+const startOfDay = (ms) => { const d = new Date(ms); d.setHours(0, 0, 0, 0); return d.getTime(); };
+const dayKey = (ms) => { const d = new Date(ms); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+
+// Working intervals [{ a, folder, from, to }] from status changes; an agent still working
+// (`live`: { address: status }) runs until now.
+export function intervals(events, live, now) {
+  const open = {}, out = [];
+  for (const e of events) {
+    const cur = open[e.a];
+    if (cur && e.to !== "working") { out.push({ a: e.a, folder: cur.folder, from: cur.t, to: e.t }); delete open[e.a]; }
+    if (e.to === "working" && !cur) open[e.a] = { t: e.t, folder: e.folder ?? null };
+  }
+  for (const [a, cur] of Object.entries(open)) if (live?.[a] === "working") out.push({ a, folder: cur.folder, from: cur.t, to: now });
+  return out;
+}
+
+// Minutes of `iv` inside [lo, hi).
+const overlap = (iv, lo, hi) => Math.max(0, Math.min(iv.to, hi) - Math.max(iv.from, lo)) / 60000;
+
+// What the Dashboard draws from history, for the folders `keep(folder)` accepts.
+//   hours[24]: working minutes per hour today; finished[24] and blocked[24]: changes per hour;
+//   workingToday (minutes), doneToday (finished turns), days: last 14 days of { key, byFolder: { name: hours } }.
+export function stats(events, live, now, keep = () => true) {
+  const ev = events.filter((e) => keep(e.folder ?? null));
+  const today = startOfDay(now);
+  const ivs = intervals(ev, live, now);
+  const hours = Array.from({ length: 24 }, (_, h) => ivs.reduce((m, iv) => m + overlap(iv, today + h * 3600000, today + (h + 1) * 3600000), 0));
+  const finished = Array(24).fill(0), blocked = Array(24).fill(0);
+  for (const e of ev) {
+    if (e.t < today) continue;
+    const h = new Date(e.t).getHours();
+    if (e.from === "working" && (e.to === "done" || e.to === "idle")) finished[h]++;
+    if (e.to === "blocked") blocked[h]++;
+  }
+  const days = [];
+  for (let i = 13; i >= 0; i--) {
+    const lo = startOfDay(today - i * 86400000 + 3600000 * 12);
+    const hi = lo + 86400000;
+    const byFolder = {};
+    for (const iv of ivs) {
+      const m = overlap(iv, lo, hi);
+      if (m > 0) byFolder[iv.folder ?? "Other"] = (byFolder[iv.folder ?? "Other"] ?? 0) + m / 60;
+    }
+    days.push({ key: dayKey(lo), byFolder });
+  }
+  return { hours, finished, blocked, workingToday: hours.reduce((a, b) => a + b, 0), doneToday: finished.reduce((a, b) => a + b, 0), days };
+}
+
+// The last `n` hours of a 24-hour series ending at the current hour.
+export function lastHours(series, now, n = 12) {
+  const h = new Date(now).getHours();
+  return Array.from({ length: n }, (_, i) => series[h - n + 1 + i] ?? 0);
+}
+
+// "1h 12m" for minutes.
+export function minutes(m) {
+  return ago(m * 60000) === "now" ? "0m" : ago(m * 60000);
 }

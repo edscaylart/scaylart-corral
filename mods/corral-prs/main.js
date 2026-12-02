@@ -6,7 +6,7 @@
 
 import { View, div } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
-import { exec, shared, setShared, agents, focused, hc, notify } from "herdr";
+import { exec, shared, setShared, agents, focused, hc, notify, checking } from "herdr";
 import { tk, FONT, icon, eyebrow, mono, primary, secondary, iconButton, tag, hidden, ago } from "./ui.js";
 import { ci, CI_WORD } from "./logic.js";
 import * as alias from "./alias.js";
@@ -28,6 +28,7 @@ export default class Prs extends View {
     this.filter = "open";
     this.lists = {};
     this.expanded = null;
+    if (checking()) return;
     cx.spawn(async (cx) => {
       const r = await exec("gh", ["api", "user", "-q", ".login"], { timeout: 15000 }).catch(() => null);
       this.me = r?.code === 0 ? r.stdout.trim() : null;

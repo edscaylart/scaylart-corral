@@ -9,12 +9,15 @@
 //     "corral.repo" { cwd, on, root, branch, filters, files: [{ path, code }] } for the tab bar and panels;
 //   - every minute, that repository's open pull requests with their checks (gh) into shared
 //     "corral.prs" { slug, root, issues, at, open: [...] }, the count into "corral.prs.count" and
-//     the open issues count into "corral.issues.count".
+//     the open issues count into "corral.issues.count";
+//   - each account's quota (5h and 7d windows) into shared "corral.usage": Claude Code from
+//     <config dir>/corral/limits.json (tools/claude-limits.sh) or .claude.json's cache, Codex
+//     from its newest session log. Every 15s while the Dashboard shows, else every minute.
 // It draws nothing.
 
 import { View, div } from "gpui-kit";
-import { agents, appHome, checking, exec, focused, home, readTextFile, setShared, shared, spaces, watchFolder, window } from "herdr";
-import { parseConfig, parsePs, accountFor, track, parseStatus, SAFE_GIT, gitArgs, filterNames, ci } from "./logic.js";
+import { agents, appHome, checking, exec, focused, home, layout, readTextFile, setShared, shared, spaces, watchFolder, window } from "herdr";
+import { parseConfig, parsePs, accountFor, track, parseStatus, SAFE_GIT, gitArgs, filterNames, ci, expand, claudeFromStatusline, claudeFromJson, codexFromLines, newest, windowView } from "./logic.js";
 
 const PR_FIELDS = "number,title,author,headRefName,isDraft,reviewDecision,statusCheckRollup,updatedAt,url";
 
@@ -37,6 +40,57 @@ export default class Core extends View {
     cx.timer.every(8_000, (cx) => { if (window()?.visible !== false) this.repo(cx, true); });
     this.slugs = {};
     cx.timer.every(60_000, (cx) => { if (window()?.visible !== false) this.prs(cx); });
+    try { this.samples = JSON.parse(localStorage.getItem("usage.samples") ?? "{}"); } catch { this.samples = {}; }
+    this.usageAt = 0;
+    this.usage(cx);
+    cx.timer.every(15_000, (cx) => {
+      if (window()?.visible === false) return;
+      const dash = findNode(layout(), "view")?.active === "dashboard";
+      if (dash || Date.now() - this.usageAt > 60_000) this.usage(cx);
+    });
+    // Keep the history file small: the last 40,000 changes.
+    exec("sh", ["-c", 'f="$1"; [ -f "$f" ] && [ $(wc -c < "$f") -gt 4000000 ] && tail -n 40000 "$f" > "$f.tmp" && mv "$f.tmp" "$f"; true', "sh", `${this.dir}/history.jsonl`]).catch(() => {});
+  }
+
+  usage(cx) {
+    if (this.usageBusy) return;
+    this.usageBusy = true;
+    this.usageAt = Date.now();
+    cx.spawn(async () => {
+      const h = home(), now = Date.now();
+      const accounts = (this.config ?? parseConfig(null)).accounts;
+      const byAcct = shared("corral.accounts") ?? {};
+      const cards = [];
+      for (const a of accounts) {
+        let reading = null;
+        try {
+          if (a.kind === "claude") {
+            const dir = expand(a.configDir ?? "~/.claude", h).replace(/\/+$/, "");
+            const json = dir === `${h}/.claude` ? `${h}/.claude.json` : `${dir}/.claude.json`;
+            const [sl, cj] = await Promise.all([readTextFile(`${dir}/corral/limits.json`).catch(() => null), readTextFile(json).catch(() => null)]);
+            reading = newest(sl ? claudeFromStatusline(sl) : null, cj ? claudeFromJson(cj) : null);
+          } else {
+            const dir = expand(a.home ?? "~/.codex", h);
+            const r = await exec("sh", ["-c", 'f=$(ls -t $(find "$1/sessions" -name "*.jsonl" -type f -mtime -8 2>/dev/null) 2>/dev/null | head -1); [ -n "$f" ] && tail -c 524288 "$f"', "sh", dir], { timeout: 10000 });
+            reading = codexFromLines(r.stdout);
+          }
+        } catch { reading = null; }
+        const samples = (this.samples[a.id] ??= []);
+        if (reading?.fiveHour && reading.at && samples.at(-1)?.[0] !== reading.at) samples.push([reading.at, reading.fiveHour.used]);
+        this.samples[a.id] = samples.filter(([t]) => now - t < 30 * 60000).slice(-40);
+        cards.push({
+          id: a.id, label: a.label ?? a.id, short: a.short ?? a.id, kind: a.kind, folder: a.folder ?? null,
+          plan: reading?.plan ?? null, source: reading?.source ?? null, at: reading?.at ?? null,
+          stale: reading?.at ? now - reading.at > 30 * 60000 : true,
+          fiveHour: windowView(reading?.fiveHour, now, this.samples[a.id]),
+          sevenDay: windowView(reading?.sevenDay, now, []),
+          agents: Object.entries(byAcct).filter(([, id]) => id === a.id).map(([addr]) => addr),
+        });
+      }
+      localStorage.setItem("usage.samples", JSON.stringify(this.samples));
+      this.usageBusy = false;
+      setShared("corral.usage", { at: now, cards });
+    });
   }
 
   // gh's owner/name for a repository root and whether it has issues, cached; null without a GitHub remote.
@@ -149,6 +203,8 @@ export default class Core extends View {
     const root = shared("corral.repo")?.root ?? null;
     const prPoke = shared("corral.prs.poke") ?? 0;
     if ((root !== this.prRoot || prPoke !== this.prPoke) && !checking()) { this.prRoot = root; this.prPoke = prPoke; this.prs(cx); }
+    const usagePoke = shared("corral.usage.poke") ?? 0;
+    if (usagePoke !== this.usagePoke) { const first = this.usagePoke === undefined; this.usagePoke = usagePoke; if (!first && !checking()) this.usage(cx); }
     const poke = shared("corral.repo.poke") ?? 0;
     if (poke !== this.poke) { const first = this.poke === undefined; this.poke = poke; if (!first) this.repo(cx, true); }
     this.repo(cx, false);
@@ -173,4 +229,10 @@ export function compactPr(p) {
     number: p.number, title: p.title, author: p.author?.login ?? null, branch: p.headRefName,
     draft: p.isDraft, review: p.reviewDecision || null, updated: p.updatedAt, url: p.url, ci: ci(p.statusCheckRollup),
   };
+}
+
+function findNode(node, id) {
+  if (node?.id === id) return node;
+  for (const child of node?.children ?? []) { const f = findNode(child, id); if (f) return f; }
+  return null;
 }

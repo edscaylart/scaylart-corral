@@ -141,6 +141,7 @@ import { oneLine, safeMarkdown } from "../shared/logic.js";
 test("untrusted text: oneLine and safeMarkdown", () => {
   assert.equal(oneLine("fix\nthis\u0007 now\r\nplease"), "fix this now please");
   assert.equal(oneLine("x".repeat(300)).length, 200);
+  assert.equal(oneLine("a\u202Eb\u200Bc\u0085d"), "a b c d");
   const md = "[ok](https://a.b/c) [bad](file:///etc/passwd) [js](javascript:alert(1)) <vscode://x/y> ssh://host/x `file:///kept` ![img](https://i/x.png)";
   const out = safeMarkdown(md);
   assert.ok(out.includes("[ok](https://a.b/c)"));
