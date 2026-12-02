@@ -12,5 +12,8 @@
     "3": "corral-new.pick-3",
     "4": "corral-new.pick-4",
     "5": "corral-new.pick-5"
+  },
+  "mod:corral-dash": {
+    "r": "corral-dash.refresh"
   }
 }
