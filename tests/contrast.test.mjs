@@ -36,6 +36,11 @@ for (const mode of ["dark", "light"]) {
   });
 }
 
+test("space tiles: white initials reach 4.5:1 on every fill", async () => {
+  const { TILE } = await import("../shared/logic.js");
+  for (const [k, fill] of Object.entries(TILE)) assert.ok(ratio("#FFFFFF", fill) >= 4.5, `${k} ${fill}: ${ratio("#FFFFFF", fill).toFixed(2)}`);
+});
+
 for (const [file, bgs] of [["scaylart-dark", ["canvas", "raised"]], ["scaylart-light", ["canvas", "raised"]]]) {
   test(`${file}: theme text colors reach 4.5:1`, () => {
     const th = JSON.parse(readFileSync(new URL(`../themes/${file}.json`, import.meta.url), "utf8"));

@@ -506,9 +506,14 @@ export function initials(name) {
   return [...w].slice(0, 2).join("").toUpperCase();
 }
 
-// A stable color token for a name (the tile's border).
+// Space tile fills, white text on each: the deep (light-theme) cuts of Corral's tokens, the same
+// in both themes, all at least 4.5:1 with white (tests/contrast.test.mjs).
+export const TILE = { tide: "#0F766E", amber: "#8A5A12", accent: "#A8431A", success: "#17724F", danger: "#B42318" };
+
+// A stable tile fill for a name.
 export function tileColor(name) {
   let h = 7;
   for (const ch of String(name ?? "")) h = (h * 31 + ch.codePointAt(0)) >>> 0;
-  return ["tide", "amber", "accent", "success"][h % 4];
+  const keys = Object.keys(TILE);
+  return TILE[keys[h % keys.length]];
 }
