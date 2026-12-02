@@ -1,0 +1,1 @@
+{ "place": "none", "title": "Corral search", "overlay": { "kind": "dialog", "width": 640, "height": 460 }, "palette": [{ "title": "Jump to agent, space, file or PR", "command": "mod.open", "args": { "name": "corral-search" }, "words": "search find" }] }

@@ -28,6 +28,7 @@ export default class Prs extends View {
     this.filter = "open";
     this.lists = {};
     this.expanded = null;
+    this.expandAt = shared("corral.prs.expand")?.at ?? 0;
     if (checking()) return;
     cx.spawn(async (cx) => {
       const r = await exec("gh", ["api", "user", "-q", ".login"], { timeout: 15000 }).catch(() => null);
@@ -133,6 +134,8 @@ export default class Prs extends View {
 
   render(cx) {
     const t = tk();
+    const ask = shared("corral.prs.expand");
+    if (ask?.at && ask.at !== this.expandAt) { this.expandAt = ask.at; this.expanded = ask.number; this.filter = "open"; }
     const prs = shared("corral.prs");
     const repo = shared("corral.repo");
     const slug = prs?.slug, on = repo?.on ?? null;

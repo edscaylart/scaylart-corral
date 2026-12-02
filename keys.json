@@ -4,7 +4,8 @@
     "cmd-j": "corral-top.next-waiting",
     "cmd-t": "tab.new",
     "cmd-n": "space.new",
-    "cmd-p": "corral-tabs.find-file"
+    "cmd-p": "corral-tabs.find-file",
+    "cmd-shift-h": "corral-top.hide-names"
   },
   "mod:corral-new": {
     "1": "corral-new.pick-1",

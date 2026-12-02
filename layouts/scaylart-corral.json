@@ -97,6 +97,14 @@
                           "focus": {
                             "width": 0,
                             "color": "border"
+                          },
+                          "header": {
+                            "content": {
+                              "mod": "corral-header"
+                            },
+                            "height": 60,
+                            "position": "top",
+                            "reveal": "always"
                           }
                         }
                       }
@@ -170,7 +178,7 @@
         "px": 28
       },
       "content": {
-        "mod": "workspace-status"
+        "mod": "corral-status"
       }
     },
     {

@@ -44,6 +44,7 @@ export default class Files extends View {
     this.input.on("change", (_e, cx) => { this.query = this.input.value(); this.at = 0; if (this.query && !this.all) this.listAll(cx); cx.notify(); });
     this.input.on("submit", (_e, cx) => { const hit = this.hits()[this.at ?? 0]; if (hit) this.show(hit, cx); });
     this.findAt = shared("corral.files.find") ?? 0;
+    this.openAt = shared("corral.files.open")?.at ?? 0;
   }
 
   reset(p, cx) {
@@ -148,6 +149,8 @@ export default class Files extends View {
     const c = tk();
     const p = place();
     if (`${p.on ?? ""}:${p.root ?? ""}` !== this.key) this.reset(p, cx);
+    const want = shared("corral.files.open");
+    if (want?.at && want.at !== this.openAt) { this.openAt = want.at; if (this.root) this.show(want.path, cx); }
     const find = shared("corral.files.find") ?? 0;
     if (find !== this.findAt) { this.findAt = find; this.input.focus(); }
     const marks = this.marks(p.files);

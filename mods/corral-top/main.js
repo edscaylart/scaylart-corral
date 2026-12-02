@@ -4,7 +4,7 @@
 
 import { View, div } from "gpui-kit";
 import { h_flex } from "gpui-base";
-import { agents, run, layout, window, openOverlay, nextCommand, settings, setBadge } from "herdr";
+import { agents, run, layout, window, openOverlay, nextCommand, settings, setBadge, shared, setShared } from "herdr";
 import { tk, FONT, icon, primary, mono } from "./ui.js";
 
 function find(node, id) {
@@ -37,6 +37,7 @@ export default class Top extends View {
         if (c === "next-waiting") this.jump();
         else if (c === "search") this.search();
         else if (c === "dashboard" || c === "spaces") this.view(c);
+        else if (c === "hide-names") setShared("names.hidden", shared("names.hidden") !== true);
         cx.notify();
       }
     });
@@ -51,7 +52,7 @@ export default class Top extends View {
   }
 
   search() {
-    openOverlay({ mod: "corral-search", kind: "popup", at: { x: 0, y: 48 }, width: 640, height: 460 });
+    openOverlay({ mod: "corral-search", kind: "dialog", width: 640, height: 460, frame: "none" });
   }
 
   view(child) {
