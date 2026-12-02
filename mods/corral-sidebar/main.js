@@ -187,7 +187,7 @@ export default class Sidebar extends View {
         .child(icon(folded ? "chevron-right" : "chevron-down", 12, c.muted)))
       .child(div().size(20).flex_none().flex().items_center().justify_center().rounded(2)
         .bg(tileColor(s.name))
-        .font_family(FONT.body).font_semibold().text_size(11).text_color("#FFFFFF").child(initials(name)))
+        .font_family(FONT.body).font_semibold().text_size(12).text_color("#FFFFFF").child(initials(name)))
       .child(div().flex_1().min_w(0).truncate().font_family(FONT.body).font_semibold().text_size(13).text_color(s.active ? c.ink : c.muted).child(name))
       .child(iconButton(`add-${s.id}`, "plus", () => openOverlay({ mod: "corral-new", kind: "popup", width: 300, height: 256, props: { space: s.id } }), { tip: "Start a terminal or an agent here", size: 20, icon: 14 }))
       .child(div().max_w(96).truncate().font_family(FONT.mono).font_medium().text_size(11).text_color(c.muted).child(sum || where));

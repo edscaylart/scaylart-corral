@@ -495,15 +495,11 @@ export function minutes(m) {
 
 // ---------- space tiles ----------
 
-// Two letters for a space's tile: the first letters of its first two words ("caixa-dois" CD,
-// "levelsCore" LC), else its first two letters ("acme" AC); "~" stays "~".
+// The letter on a space's tile: its first letter or digit, upper case ("caixa-dois" C); "~" stays.
 export function initials(name) {
   const s = String(name ?? "").trim();
   if (!s || s === "~") return s || "?";
-  const words = s.replace(/([a-z])([A-Z])/g, "$1 $2").split(/[^\p{L}\p{N}]+/u).filter(Boolean);
-  if (words.length >= 2) return (words[0][0] + words[1][0]).toUpperCase();
-  const w = words[0] ?? s;
-  return [...w].slice(0, 2).join("").toUpperCase();
+  return (s.match(/[\p{L}\p{N}]/u)?.[0] ?? s[0]).toUpperCase();
 }
 
 // Space tile fills, white text on each: the deep (light-theme) cuts of Corral's tokens, the same
