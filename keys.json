@@ -1,0 +1,16 @@
+{
+  "layout:scaylart-corral": {
+    "cmd-k": "corral-top.search",
+    "cmd-j": "corral-top.next-waiting",
+    "cmd-t": "tab.new",
+    "cmd-n": "space.new",
+    "cmd-p": "corral-tabs.find-file"
+  },
+  "mod:corral-new": {
+    "1": "corral-new.pick-1",
+    "2": "corral-new.pick-2",
+    "3": "corral-new.pick-3",
+    "4": "corral-new.pick-4",
+    "5": "corral-new.pick-5"
+  }
+}
