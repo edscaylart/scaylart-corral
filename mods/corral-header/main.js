@@ -6,7 +6,7 @@ import { View, div } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
 import { panes, spaces, agents, shared, props, run } from "herdr";
 import * as alias from "./alias.js";
-import { tk, FONT, eyebrow, heading, statusChip, iconButton, hidden, ago } from "./ui.js";
+import { tk, FONT, eyebrow, heading, statusChip, iconButton, hidden, ago, folderName as shownFolder } from "./ui.js";
 import { folderShort } from "./logic.js";
 
 const clean = (s) => (s ?? "").replace(/^[^\p{L}\p{N}\p{Ps}\p{Pi}]+/u, "").replace(/^\[ [!.] \] /, "").trim();
@@ -24,7 +24,7 @@ export default class Header extends View {
     const raw = pane?.name ?? (clean(pane?.title) || pane?.program?.name || "Terminal");
     const title = hidden() ? alias.title(raw) : raw;
     const spaceName = space ? (hidden() ? alias.project(space.name) : space.name) : "";
-    const folderName = folder ? (hidden() ? alias.folder(folder.name, new Set()) : folderShort(config, folder.name)) : null;
+    const folderName = folder ? shownFolder(folder.name) : null;
     const since = (shared("corral.since") ?? {})[pane?.terminal]?.at;
     const status = agent?.status ?? pane?.status ?? null;
     return h_flex().size_full().px(16).gap(12).items_center().bg(c.surface).border_b(1).border_color(c.line)

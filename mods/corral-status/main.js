@@ -6,7 +6,7 @@ import { View, div } from "gpui-kit";
 import { h_flex } from "gpui-base";
 import { agents, spaces, shared, updates, run } from "herdr";
 import * as alias from "./alias.js";
-import { tk, FONT, icon, hidden } from "./ui.js";
+import { tk, FONT, icon, hidden, accountName } from "./ui.js";
 import { CI_WORD } from "./logic.js";
 
 export default class Status extends View {
@@ -35,9 +35,9 @@ export default class Status extends View {
     })() : null;
 
     const quotas = (usage?.cards ?? []).filter((x) => x.fiveHour).map((x) =>
-      h_flex().gap(5).items_center().tooltip(`${x.label}: ${x.fiveHour.left}% of the 5h window left`)
+      h_flex().gap(5).items_center().tooltip(`${accountName(x, true)}: ${x.fiveHour.left}% of the 5h window left`)
         .child(div().size(7).bg(c[x.fiveHour.tone]))
-        .child(txt(x.short))
+        .child(txt(accountName(x)))
         .child(txt(`${x.fiveHour.left}%`, x.fiveHour.tone === "danger" ? c.danger : x.fiveHour.tone === "success" ? c.success : c.ink)));
 
     return h_flex().size_full().px(12).gap(16).items_center().bg(c.sunken).border_t(1).border_color(c.line)

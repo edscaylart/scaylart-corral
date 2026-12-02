@@ -1,0 +1,170 @@
+# Corral
+
+A Herdr window for many agents across folders, accounts and machines. A top bar switches between Spaces and a Dashboard, and has a jump field and a button for the next agent waiting on you. The sidebar puts what waits on you first, files spaces in colored folders, and keeps `hc` subagents under their parent. The tab bar opens one right-hand panel at a time: Files, Changes, PRs or Issues. The Dashboard sums up agents, agent hours and each account's quota. Everything uses the Scaylart.Dev tokens: warm surfaces, sharp corners, and status shown as a shape and a word.
+
+![Corral](preview.png)
+
+## What you see
+
+Top to bottom, at zoom 1. Dark theme values first, light second.
+
+- **Top bar, 48px** (`corral-top`, window drag).
+  - Background `#14110E` / `#FBF8F4`, 1px bottom line `#332D26` / `#E6DED3`.
+  - Left, after the traffic lights (`traffic_lights` [16, 17]): a 10px `#D9693A` square and "herdr" in Bricolage Grotesque 700 17px.
+  - A segmented Spaces / Dashboard switch. Each segment is 28px high with 2px corners. The selected one has a `#1E1A16` / `#FFFFFF` fill and a line border.
+  - Centered: a 360×30 field with a search icon, "Jump to agent, space, file or PR" and "⌘K".
+  - Right: a primary button "N need you ⌘J". Brand fill `#D9693A`, text `#14110E` / `#1A1612`, never white. It is disabled at 0.
+- **Body row**, 1px dividers.
+  - **Sidebar, 288px** (`corral-sidebar`). Top to bottom:
+    - **Waiting on you**, 12px inset. With waiters: a brand block 84px high with an eyebrow "WAITING ON YOU", "N agents" in Bricolage 600 20px, and "longest 12m" in JetBrains Mono 11px. The count is repeated behind at 128px, 0.14 opacity, clipped by the block. With none: a raised card that says "Nothing is waiting on you".
+    - **"SPACES"** eyebrow (JetBrains Mono 600 12px, uppercase, `#E8855A` / `#A8431A`), with New folder and New space icon buttons.
+    - **Folders**, rows 30px high: chevron, a 10px color square (tide `#5EEAD4` / `#0F766E`, amber `#F0BA5C` / `#B7791F`, accent or success), the name in Instrument Sans 600 13px, and on the right the space count, or the summary "1 need you · 2 working" when folded.
+    - **Spaces**, rows 30px high, indented 18px inside a folder: folder or server icon, name, and the machine in mono 11px ("local" or the ssh name). The active space has a raised fill and a 2px accent left edge.
+    - **Agents**, rows 40px high, one more indent: status shape, name, "needs you · claude work" in mono 11px (accent when it needs you), and the time in that status on the right.
+    - **`hc` subagents**, rows 26px high: "hc" in accent mono, then "2 subagents · 1 working". Unfolded, each subagent is a 30px row with a 1px guide line on its left.
+    - **Footer**: "Add machine over SSH" and "Settings".
+  - **View stack** `view`:
+    - **`spaces`** (a column):
+      - **Tab bar, 40px** (`corral-tabs`). Each tab is 32px high: status shape (or the program icon), name in Instrument Sans 600 13px, and the worked time in mono 11px. The active tab has a raised fill, a line border and an X. Then a + button.
+      - **Panel buttons** on the right: Files, Changes, PRs and Issues, each with a Lucide icon and a mono count.
+      - **Work row**:
+        - The tab's panes, in frames with no border and 1px gaps.
+        - Each pane gets a 60px header (`corral-header`): eyebrow "FOLDER / SPACE", the agent's task (its terminal title) in Bricolage 600 16px, a status chip "working · 12m" (2px tag with shape and word), and split / zoom / close icons.
+        - The terminal background is sunken `#0E0C0A` / `#F2ECE3`.
+      - **Panel column, 400px** (hidden until opened), a stack `panel-body` with files, changes, prs and issues.
+    - **`dashboard`** (`corral-dash`): a 24px padded scroll column:
+      - The header: eyebrow "DASHBOARD / ALL PROFILES", the date in Bricolage 700 30px ("Wednesday, December 2"), the All / folder filter, and an 84×56 brand block with the day number at 96px, 0.22 opacity, clipped.
+      - Six equal tiles, each a raised card with a 1px line border: eyebrow, a shape and the number in Bricolage 700 32px, a mono sub line, and 12 hourly bars 28px high. The tiles are Working, Needs you (brand border), Done today, Open PRs, Lowest quota and Agent time today.
+      - Two cards: "NEEDS YOU FIRST" and "WORKING".
+      - "AGENT HOURS, 14 DAYS": stacked columns 140px high (tide for tide folders, brand for amber folders, line-strong for unfiled) with a written legend.
+      - "AGENT USAGE": a card per account with its label, plan · folder, and 5h and 7d rows (a 6px bar, "N% left" and "resets in 2h"), a danger "Runs out in about 40m", and "Used by N: …". Header controls: Open panes / All accounts and Refresh (r).
+      - Two cards: "PULL REQUESTS" and "MACHINES".
+- **Status bar, 28px** (`corral-status`). Background sunken, 1px top line, mono 11px. Left to right:
+  - herdr-core version, machine, branch.
+  - A PR chip "#123 ● passing" (danger x "failing", tide ring "running").
+  - "7 agents · 2 need you" (brand square when anyone waits).
+  - Right: each account's 5h quota as a colored square, its short name and "%".
+
+Fonts:
+- Headings: Bricolage Grotesque 600 and 700.
+- Body and buttons: Instrument Sans 400 and 600.
+- Terminal, labels and eyebrows: JetBrains Mono 500 and 600.
+
+The two theme files keep every text color at 4.5:1 or more. Light amber (3.4:1) is used only for fills.
+
+## How it behaves
+
+- **Status shapes.**
+  - blocked: brand square, "needs you".
+  - working: tide ring, "working".
+  - done: success circle, "done".
+  - idle: line-strong ring, "idle".
+  - A space or tab takes its most urgent agent's status.
+- **Times.** Times come from `corral-core`'s since-map: when it first sees an agent, it uses herdr's `working_since` / `changed_at`, and after that the moment the status changes.
+- **⌘J and "N need you".** These focus the next blocked agent, oldest change first, and switch to Spaces. The Dock badge shows the count.
+- **⌘K.** Fuzzy over agents, spaces, the focused repo's files (`git ls-files`) and its open PRs. Arrows and Enter work, and Esc closes it. A file opens in the Files panel and a PR expands in the PRs panel.
+- **Folders.**
+  - Click a folder to fold it.
+  - Right-click a folder: Rename, Color (tide / amber / accent / success, written to `data/corral/config.json`), Remove folder.
+  - Right-click a space: Move to a folder, Move out, Rename, Close.
+  - New spaces join the root list. Closed spaces leave once every machine's layout is ready.
+- **Subagents.** Click the hc row to fold it. Click a subagent to open a window over the tab, made of a 40px `corral-sub` bar ("Subagent of X · reports back with hc", Keep as tab, close) and the terminal. The parent's tab stays selected.
+- **Tabs.**
+  - Click to select, double-click to rename, right-click for Herdr's tab menu.
+  - The X closes the tab after selecting its right neighbor, or its left one when it was last.
+- **+ menu.**
+  - Terminal (⌘T), then "START AN AGENT IN <SPACE>": Claude Code 1, each config account with `run` 2, Codex 3, OpenCode 4, Antigravity 5.
+  - Missing agents are disabled and show "not installed". Other installed agents follow, unnumbered.
+  - Then New space (⌘N), New worktree…, Open worktree….
+  - Digits start that agent.
+- **Panels.** One at a time. Clicking the open one closes it. Each space remembers its panel. All panels follow the focused terminal's repository.
+  - **Files**: lazy tree, ⌘P focuses the find field, Enter or a click previews read-only, M (accent) / A (success) / D (danger) marks, and a square on folders with changes.
+  - **Changes**:
+    - Changes / History tabs, the branch, and files with code and +/−.
+    - The selected file's diff in mono 12px on sunken: + success, − danger, @@ accent.
+    - The commit field and "Commit N files", which runs `git add -A -- <files>` and `git commit -m`.
+    - "Ask agent to write it": `hc send` asks the tab's agent to save a message to `.git/CORRAL_COMMIT_MSG`. The panel polls for 3 minutes, fills the field and deletes the file.
+    - History lists 60 commits. Click one for its diff.
+  - **PRs**:
+    - Open / Mine / Review requested.
+    - The current branch's PR is first, with an accent border, open, and its checks: circle-check "passed", circle-x "failed", ring "running", dot "skipped". Clicking a check opens its link.
+    - "Send failure to agent": the last 120 lines of each failed job's `gh run view --log-failed` (up to 3 jobs) go to the tab's agent.
+    - "Open on GitHub".
+  - **Issues**:
+    - Open / Closed / Assigned to me, search, and sort (Newest, Oldest, Recently updated, Most commented).
+    - Each row shows its state shape and word, title, `#N`, age, comments, "you" and labels (bug in danger).
+    - "IN THIS TERMINAL" lists #numbers from the focused terminal's last 300 lines, read every 3s while the panel shows.
+    - Clicking an issue opens a dialog: title, state, description, comments, Assignee, Linked PR, Labels, a comment field, "Hand to Claude Code" (a new tab running `claude` with the first message `fix #N: <title>`), Comment, and Close or Reopen.
+    - Repos without issues say so.
+- **Dashboard.**
+  - The folder filter applies to tiles, lists, the chart, accounts (accounts with no folder always show) and PRs.
+  - It refreshes every 15s while shown, and PRs every 2 minutes. r refreshes.
+  - "Its question" is the last line with a "?" in the agent's last 40 lines.
+  - The switch suggestion appears when an account with a folder has under 20% of its 5h window and another account of the same kind has 50% or more: "Use claude for new Work agents".
+- **Quota.**
+  - % left = 100 − used.
+  - Bars and colors: 50% or more is success, 20% or more is amber, less is danger.
+  - The 5h run-out rate is a least-squares slope over the last 20 minutes (at least 3 readings spanning 3 minutes). For 7d, the rate is used / max(12h, elapsed).
+  - It warns only if the window empties before it resets.
+- **Screenshot mode.** ⌘⇧H toggles shared `names.hidden`. Folders, spaces, agents, branches, machines, PR and issue titles get made-up names. Accounts become "claude", "claude 2", "codex". Issue text and agent questions are hidden.
+- **Motion.** None loops. There are no spinners: a working agent is a static tide ring.
+
+## Built from
+
+- **Layout `layouts/scaylart-corral.json`.** Root column (`titlebar: none`, theme `{dark: scaylart-dark, light: scaylart-light}`, `font: JetBrains Mono 13`, `ui_font: Instrument Sans`, `terminal_padding [12, 12]`), with these children:
+  - `top` 48px.
+  - `body` row: `sidebar` 288px, and stack `view` with `spaces` and `dashboard`. The `spaces` column holds `tabs` 40px and the `work-body` row: `main` (`tab: active`, pane header `corral-header` 60px, `lone: true`) and `panel` 400px (hidden) with stack `panel-body`: files, changes, prs, issues.
+  - `status` 28px.
+  - `core` 0px (`corral-core`). It must not be `hidden`: a hidden block never starts its mod.
+- **Mods.** Each is `mods/<name>/main.js` with copies of `shared/ui.js`, `logic.js` and `alias.js` (`tools/sync.sh`).
+  - `corral-core`: config, accounts, since-map and `history.jsonl`, focused repo status, PR and issue counts, quota.
+  - `corral-top`: carries `fonts/` and `icons/` for all mods.
+  - `corral-sidebar`, `corral-sub`, `corral-tabs`, `corral-new`, `corral-header`, `corral-files`, `corral-changes`, `corral-prs`, `corral-issues` (panel, sort popup and issue dialog by props), `corral-dash`, `corral-search`, `corral-status`.
+- **Shared keys.**
+  - `corral.config`, `corral.accounts`, `corral.since`, `corral.repo`, `corral.prs`, `corral.prs.count`, `corral.issues.count`, `corral.usage`.
+  - Pokes: `corral.repo.poke`, `corral.prs.poke`, `corral.usage.poke`, `corral.files.find`, `corral.files.open`, `corral.prs.expand`, `corral.issues.changed`.
+  - Herdr's `space.folders` and `names.hidden`.
+- **herdr API.**
+  - Data: `agents`, `spaces`, `terminals`, `panes`, `focused`, `layout`, `shared` / `setShared`, `knownAgents`, `setAgentOrder`, `setBadge`, `updates`.
+  - Running things: `exec`, `hc`, `readTextFile`, `writeTextFile`, `watchFolder`, `openOverlay` (popup, dialog, window with a terminal block), `nextCommand`, `notify`.
+  - Commands: `layout.select` / `show` / `hide`, `tab.new` / `select` / `close`, `space.new` / `select`, `agent.focus`, `pane.split` / `zoom` / `close`, `terminal.keep`.
+- **Programs.**
+  - `git`: automatic calls use `--no-optional-locks -c core.fsmonitor=false -c core.hooksPath=/dev/null -c diff.external=` and every filter from `git config --get-regexp '^filter\.'` set empty. Diffs also use `--no-ext-diff --no-textconv`.
+  - `gh`: `repo view`, `pr list`, `run view --log-failed`, `issue list` / `view` / `comment` / `close` / `reopen`, `api user`.
+  - `hc`: `read`, `send`, `machine ls`, `exec`.
+  - Also `ps eww -U <user> -o command=`, `tail`, `sysctl` / `memory_pressure`, `open`.
+- **Quota sources.**
+  - `tools/claude-limits.sh` wraps an account's `statusLine` and saves `{fiveHour, sevenDay, fetchedAtMs}` to `<config dir>/corral/limits.json`.
+  - The fallback is `.claude.json` `cachedUsageUtilization` (`~/.claude.json` for `~/.claude`, else `<dir>/.claude.json`).
+  - Codex: the newest `sessions/**/*.jsonl` (last 512 KB), its last `rate_limits`.
+- **Art.**
+  - Lucide icons, stroke 1.75, in `mods/corral-top/icons/`.
+  - Static Bricolage Grotesque 600 and 700 (opsz 24) and Instrument Sans 400 and 600 cut from the Google Fonts variable files with fontTools. The Bricolage family name is set so both weights share "Bricolage Grotesque".
+
+## Watch out
+
+- **Symlinks.** Herdr doesn't hot-reload a symlinked mod. Switch layouts to load edits (`tools/reload.sh`). Icons and fonts do load through symlinks.
+- **Starting mods.** A `hidden: true` block never starts its mod. Give background mods a 0px visible block.
+- **Type files.** Herdr writes `gpui-kit.d.ts` and `jsconfig.json` into each mod folder. They are git-ignored.
+- **`ps` on macOS.** Use `ps eww` for environments: `-eww` lists processes without them. An agent's account is its process's `CLAUDE_CONFIG_DIR` (unset means `~/.claude`). `claude-work`-style wrappers `exec claude`, so the process is still `claude`.
+- **No history before install.** Herdr keeps live status only. The 14-day chart, Done today, Agent time and the mini charts start empty and grow only while Corral is open.
+- **"Its question" is a guess** from terminal text.
+- **No styles Corral can't draw.** GPUI here has no letter spacing, so eyebrows are uppercase without the 0.08em tracking. There are no color transitions, only size and opacity ones.
+- **Untrusted text.**
+  - Issue titles and bodies come from anyone. The title reaches Claude as one cleaned line in `task`, never through the shell.
+  - Issue markdown keeps only http(s) links, and `on_link_click` opens nothing else.
+- **Gallery installs.** These copy only `layouts/` and `mods/`. Without `themes/scaylart-*.json` the layout falls back to Herdr's default theme. Copy the themes too.
+- **Remote spaces.** Panels follow the focused terminal's machine. The issue mention scan skips remote terminals, because reading them every 3s made typing lag.
+
+## Done when
+
+- `herdr-app check` passes for every `mods/corral-*` folder, and `node --test tests/*.test.mjs` passes.
+- Switching to the layout shows the top bar, the sidebar with the waiting block and folders, the tab bar with Files / Changes / PRs / Issues, and the status bar, all in Bricolage, Instrument Sans and JetBrains Mono.
+- An agent started from the + menu as Claude Code work shows "· claude work" in the sidebar within 10s.
+- An agent that starts `hc run` children shows "hc N subagents" under it, and clicking a child opens its terminal window while the tab stays put.
+- Closing the active tab with its X selects its neighbor.
+- In a repo with changes, Changes lists them with +/−. "Commit N files" commits them, and the count in the tab bar drops.
+- On a branch with a PR, the PRs panel puts it first with its checks, and the status bar chip shows its CI state.
+- Typing `#5` in the focused terminal of a repo with issue 5 adds it under "In this terminal" within 3s.
+- The Dashboard shows today's date, the six tiles, and one usage card per configured account. Codex has numbers without setup. Claude has numbers after `./install.sh --statusline <dir>` and one status line refresh.
+- ⌘⇧H replaces folder, space, agent, account and branch names with made-up ones.

@@ -11,7 +11,7 @@ import { View, div } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
 import { agents, spaces, panes, shared, setShared, run, exec, hc, appHome, window, layout, nextCommand, checking } from "herdr";
 import * as alias from "./alias.js";
-import { tk, FONT, icon, eyebrow, mono, heading, mark, WORD, primary, secondary, iconButton, tag, hidden, ago } from "./ui.js";
+import { tk, FONT, icon, eyebrow, mono, heading, mark, WORD, primary, secondary, iconButton, tag, hidden, ago, accountName, folderName } from "./ui.js";
 import { parseHistory, stats, lastHours, minutes, folderShort, folderColor, ci, CI_WORD, runOutText, suggestSwitch } from "./logic.js";
 
 const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
@@ -234,7 +234,7 @@ export default class Dash extends View {
     const sum = (name) => days.reduce((m, d) => m + (d.byFolder[name] ?? 0), 0);
     const legend = h_flex().gap(16).px(16).pb(14).flex_wrap().children(names.map((n) => h_flex().gap(6).items_center()
       .child(div().size(10).bg(series(n)))
-      .child(div().font_family(FONT.body).text_size(13).text_color(c.ink).child(hidden() ? alias.folder(n, new Set()) : folderShort(config, n)))
+      .child(div().font_family(FONT.body).text_size(13).text_color(c.ink).child(folderName(n)))
       .child(mono(`${sum(n).toFixed(1)}h`, 11))));
     const cols = h_flex().h(H).px(16).pt(16).gap(6).items_end().children(days.map((d, i) => v_flex().flex_1().h_full().justify_end().tooltip(`${d.key}: ${totals[i].toFixed(1)}h`)
       .children(names.filter((n) => d.byFolder[n]).map((n) => div().w_full().h(Math.max(2, Math.round((d.byFolder[n] / max) * (H - 16)))).bg(series(n))))
@@ -264,8 +264,8 @@ export default class Dash extends View {
     const tip = card.kind === "claude" && card.source !== "statusline" ? "Older reading from .claude.json. Run install.sh --statusline for live numbers." : null;
     return v_flex().flex_1().min_w(220).p(16).gap(12).bg(c.surface).border(1).border_color(c.line)
       .child(v_flex().gap(2)
-        .child(div().font_family(FONT.head).font_semibold().text_size(16).text_color(c.ink).child(card.label))
-        .child(mono([card.plan, card.folder ? folderShort(config, card.folder) : null].filter(Boolean).join(" · ") || card.kind, 11)))
+        .child(div().font_family(FONT.head).font_semibold().text_size(16).text_color(c.ink).child(accountName(card, true)))
+        .child(mono([card.plan, card.folder ? folderName(card.folder) : null].filter(Boolean).join(" · ") || card.kind, 11)))
       .child(this.quotaRow("5h", card.fiveHour))
       .child(this.quotaRow("7d", card.sevenDay))
       .child(div().font_family(FONT.body).text_size(12).text_color(c.muted).child(names.length ? `Used by ${names.length}: ${names.slice(0, 3).join(", ")}${names.length > 3 ? "…" : ""}` : "No agent uses it now"))
@@ -290,8 +290,8 @@ export default class Dash extends View {
     const body = v_flex().p(16).gap(12)
       .when(Boolean(tip), (el) => el.child(h_flex().p(10).gap(8).items_center().border(1).border_color(c.accent)
         .child(icon("arrow-up-right", 14, c.accent))
-        .child(div().font_family(FONT.body).font_semibold().text_size(13).text_color(c.ink).child(`Use ${tip.to.short} for new ${folderShort(config, tip.from.folder)} agents`))
-        .child(mono(`${tip.from.short} has ${tip.from.fiveHour.left}% of its 5h window left`, 11))))
+        .child(div().font_family(FONT.body).font_semibold().text_size(13).text_color(c.ink).child(`Use ${accountName(tip.to)} for new ${folderName(tip.from.folder)} agents`))
+        .child(mono(`${accountName(tip.from)} has ${tip.from.fiveHour.left}% of its 5h window left`, 11))))
       .child(h_flex().gap(12).flex_wrap().children(cards.map((x) => this.usageCard(x, config))))
       .when(!cards.length, (el) => el.child(this.empty(this.scope === "open" ? "No open pane uses an account in this view" : "No accounts in this view")));
     return this.section("Agent usage", body, right);
@@ -353,7 +353,7 @@ export default class Dash extends View {
     const cards = (shared("corral.usage")?.cards ?? []).filter(keepAcct).filter((x) => x.fiveHour);
     const low = cards.reduce((m, x) => (!m || x.fiveHour.left < m.fiveHour.left ? x : m), null);
     const d = new Date(now);
-    const scopeName = this.filter === "all" ? "All profiles" : folderShort(config, this.filter);
+    const scopeName = this.filter === "all" ? "All profiles" : folderName(this.filter);
 
     const filterSeg = (id, label) => div().id(`flt-${id}`).h(30).px(12).flex().items_center().rounded(2)
       .font_family(FONT.body).font_semibold().text_size(13)
@@ -368,7 +368,7 @@ export default class Dash extends View {
         .child(div().font_family(FONT.head).font_bold().text_size(30).text_color(c.ink).child(`${DAYS[d.getDay()]}, ${MONTHS[d.getMonth()]} ${d.getDate()}`)))
       .child(h_flex().gap(4)
         .child(filterSeg("all", "All"))
-        .children(folders.map((f) => filterSeg(f, hidden() ? alias.folder(f, new Set()) : folderShort(config, f)))))
+        .children(folders.map((f) => filterSeg(f, folderName(f)))))
       .child(div().w(84).h(56).relative().overflow_hidden().bg(c.brand)
         .child(div().absolute().left(8).top(-26).font_family(FONT.head).font_bold().text_size(96).text_color(c.onBrand).opacity(0.22).child(String(d.getDate()).padStart(2, "0"))));
 
@@ -377,7 +377,7 @@ export default class Dash extends View {
       .child(this.tile("Needs you", blocked.length, blocked.length ? "waiting on you" : "nothing waiting", lastHours(st.blocked, now), c.brand, { border: c.brand, mark: mark("blocked", 12) }))
       .child(this.tile("Done today", st.doneToday, "finished turns", lastHours(st.finished, now), c.success, { mark: mark("done", 12) }))
       .child(this.tile("Open PRs", prs.length, failing ? `${failing} failing` : "none failing", prs.map((p) => (p.ci.state === "failed" ? 2 : 1)), failing ? c.danger : c.tide, { subColor: failing ? c.danger : c.muted }))
-      .child(this.tile("Lowest quota", low ? `${low.fiveHour.left}%` : "–", low ? `${low.short} · 5h` : "no reading", cards.map((x) => x.fiveHour.left), low ? c[low.fiveHour.tone] : c.line, { mark: low ? div().size(12).bg(c[low.fiveHour.tone]) : null }))
+      .child(this.tile("Lowest quota", low ? `${low.fiveHour.left}%` : "–", low ? `${accountName(low)} · 5h` : "no reading", cards.map((x) => x.fiveHour.left), low ? c[low.fiveHour.tone] : c.line, { mark: low ? div().size(12).bg(c[low.fiveHour.tone]) : null }))
       .child(this.tile("Agent time today", minutes(st.workingToday), "working, all agents", lastHours(st.hours, now), c.tide));
 
     const two = (a, b) => h_flex().gap(12).items_start().child(div().flex_1().min_w(0).child(a)).child(div().flex_1().min_w(0).child(b));

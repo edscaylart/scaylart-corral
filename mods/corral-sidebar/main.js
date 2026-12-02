@@ -15,7 +15,7 @@ import { v_flex, h_flex, InputState, Input } from "gpui-base";
 import { spaces, machines, agents, terminals, panes, run, openOverlay, closeOverlay, shared, props, nextCommand, appHome, readTextFile, writeTextFile, setAgentOrder } from "herdr";
 import * as model from "./model.js";
 import * as alias from "./alias.js";
-import { tk, FONT, icon, mark, WORD, eyebrow, iconButton, hidden, primary, secondary } from "./ui.js";
+import { tk, FONT, icon, mark, WORD, eyebrow, iconButton, hidden, primary, secondary, accountName } from "./ui.js";
 import { folderColor, summary, subSummary, ago, urgent } from "./logic.js";
 
 const MOD = "corral-sidebar";
@@ -116,7 +116,7 @@ export default class Sidebar extends View {
   account(addr) {
     const id = (shared("corral.accounts") ?? {})[addr];
     const acc = (shared("corral.config")?.accounts ?? []).find((a) => a.id === id);
-    return acc?.short ?? null;
+    return accountName(acc);
   }
 
   since(addr, fallback) {

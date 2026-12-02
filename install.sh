@@ -4,6 +4,7 @@
 #   - never overwrites a file or mod that is already there (it says so and skips it);
 #   - merges keys.json: adds Corral's keys, keeps every key you already bound, and saves
 #     your previous file as keys.json.bak first;
+#   - creates data/corral/config.json from config/corral.example.json when there is none;
 #   - checks every mod with `herdr-app check` and switches to the layout.
 #
 #   ./install.sh                        install (safe to run again)
@@ -130,6 +131,10 @@ esac
 
 each_target | while read -r src dst; do link "$src" "$dst"; done
 mkdir -p "$HOME_DIR/data/corral"
+if [ ! -e "$HOME_DIR/data/corral/config.json" ]; then
+  cp "$REPO/config/corral.example.json" "$HOME_DIR/data/corral/config.json"
+  say "config $HOME_DIR/data/corral/config.json (from config/corral.example.json; edit folders and accounts there)"
+fi
 merge_keys
 
 if command -v herdr-app >/dev/null 2>&1; then

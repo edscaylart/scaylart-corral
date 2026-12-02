@@ -6,6 +6,7 @@ import { div, svg } from "gpui-kit";
 import { h_flex } from "gpui-base";
 import { settings, shared } from "herdr";
 export { ago } from "./logic.js";
+import * as alias from "./alias.js";
 
 export const TOKENS = {
   dark: {
@@ -118,6 +119,22 @@ export function statusChip(status, time) {
 // Screenshot mode: powertools' hide-names sets shared `names.hidden`.
 export function hidden() {
   return Boolean(shared("names.hidden"));
+}
+
+// What to call an account and a folder on screen. Screenshot mode shows "claude", "claude 2",
+// "codex" and made-up folder names, so neither account nor folder names leak into a picture.
+export function accountName(acc, long = false) {
+  if (!acc) return null;
+  if (!hidden()) return long ? acc.label ?? acc.short ?? acc.id : acc.short ?? acc.label ?? acc.id;
+  const same = (shared("corral.config")?.accounts ?? []).filter((a) => a.kind === acc.kind);
+  const n = same.findIndex((a) => a.id === acc.id);
+  const base = acc.kind === "codex" ? "codex" : "claude";
+  return n > 0 ? `${base} ${n + 1}` : base;
+}
+export function folderName(name) {
+  if (!name) return null;
+  if (hidden()) return alias.folder(name, new Set());
+  return shared("corral.config")?.folders?.[name]?.short || name;
 }
 
 // The macOS-style label of a key binding, "cmd-k" -> "⌘K".

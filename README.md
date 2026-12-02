@@ -1,0 +1,146 @@
+# Corral
+
+A Herdr layout for running many coding agents across folders, accounts and machines. Corral puts the agents that wait on you first, files your spaces in colored folders, keeps `hc` subagents under the agent that started them, and gathers PRs, issues, changes and each account's quota in one window. It uses the Scaylart.Dev look: warm dark and light themes, sharp corners, and status that is always a shape and a word.
+
+![Corral](preview.png)
+
+![Corral's Dashboard](preview-dashboard.png)
+
+## What's in it
+
+- **Top bar.** The herdr mark, a Spaces / Dashboard switch, "Jump to agent, space, file or PR" (⌘K) and an "N need you" button (⌘J) that goes to the next agent waiting on you.
+- **Sidebar (288px).**
+  - A "Waiting on you" block with the count and the longest wait.
+  - Collapsible folders with color squares. A folded folder shows a summary such as "1 need you · 2 working".
+  - Spaces with their machine.
+  - Agents with their status and account, for example "needs you · claude work".
+  - `hc` subagents in a foldable row under their parent. Clicking one opens its terminal over the tab, and the parent's tab stays active.
+- **Tab bar.**
+  - Each tab shows its status, its name, and how long its agent has worked.
+  - The active tab has an X.
+  - The + menu shows Terminal, the installed agents (1 to 5), New space and the worktree actions.
+  - Panel buttons: Files, Changes, PRs and Issues, each with a count.
+- **Panels (400px).**
+  - Files: a tree, fuzzy find (⌘P) and M/A marks.
+  - Changes: a diff, a commit field, and "Ask agent to write it".
+  - PRs: the current branch's PR first, with its checks, "Send failure to agent" and "Open on GitHub".
+  - Issues: "In this terminal", filters, search, sorting, and an issue view with "Hand to Claude Code".
+- **Dashboard.**
+  - Six tiles, each with a mini chart.
+  - Needs you first, and Working.
+  - Agent hours over 14 days, stacked by folder.
+  - Agent usage per account: 5h and 7d windows, % left, reset, a run-out warning, and a switch suggestion.
+  - Pull requests across all spaces, and machines with CPU and RAM.
+- **Status bar.** herdr-core, machine, branch, a chip for the branch's PR with its CI state, agent counts, and each account's 5h quota.
+
+## Install
+
+### By prompt
+
+Ask your agent in Herdr:
+
+> Add the Corral layout from github.com/edscaylart/scaylart-corral
+
+The agent follows [RECIPE.md](RECIPE.md) and the Herdr app's own guide for shared layouts.
+
+### By hand
+
+```sh
+git clone https://github.com/edscaylart/scaylart-corral ~/Developer/herdr/scaylart-corral
+cd ~/Developer/herdr/scaylart-corral
+./install.sh
+```
+
+`install.sh` does the following:
+- Symlinks the layout, both themes and every `mods/corral-*` folder into `~/.config/herdr-app` (or `$HERDR_APP_HOME`).
+- Never overwrites a file or mod that already exists.
+- Merges `keys.json`. It keeps every key you already bound and saves your previous file as `keys.json.bak`.
+- Creates `data/corral/config.json` from the example when you have none.
+- Checks every mod, then switches to Corral. `ctrl-shift-l` switches back.
+
+To remove the symlinks, run `./install.sh --uninstall`.
+
+Notes on symlinks:
+- Icons and fonts load fine through them, so nothing is copied.
+- Herdr doesn't hot-reload a mod through a symlink. After editing a mod, run `tools/reload.sh`, which switches to `main` and back.
+
+### Folders and accounts
+
+Folders are Herdr's `space.folders`, the same store [herdr-powertools](https://github.com/stefanoginella/herdr-powertools) uses. Create them from the sidebar, then right-click a folder to rename it, change its color or remove it.
+
+`~/.config/herdr-app/data/corral/config.json` sets each folder's color and short name, plus the accounts the Dashboard reports on:
+
+```json
+{
+  "folders": { "Work": { "color": "tide", "short": "Work" }, "Personal": { "color": "amber" } },
+  "accounts": [
+    { "id": "claude", "label": "Claude Code personal", "short": "claude", "kind": "claude", "configDir": "~/.claude", "folder": "Personal" },
+    { "id": "claude-work", "label": "Claude Code work", "short": "claude work", "kind": "claude", "configDir": "~/.claude-work", "folder": "Work", "run": "claude-work" },
+    { "id": "codex", "label": "Codex", "short": "codex", "kind": "codex", "home": "~/.codex" }
+  ]
+}
+```
+
+How accounts work:
+- Corral tells which account each agent uses from that process's `CLAUDE_CONFIG_DIR` (or `CODEX_HOME`).
+- A second Claude Code account is a small script on your PATH that sets `CLAUDE_CONFIG_DIR` and runs `claude`, plus an entry for it in Herdr's `programs.json` with `"run": ["claude-work"]`.
+- The account's `"run"` puts it in the + menu as number 2.
+
+### Agent usage
+
+Corral reads Codex quota from Codex's own session logs, so it works with no setup.
+
+Claude Code needs one step per account. The run below wraps that account's `statusLine` command, so each refresh also saves its `rate_limits` to `<config dir>/corral/limits.json`:
+
+```sh
+./install.sh --statusline ~/.claude
+./install.sh --statusline ~/.claude-work
+```
+
+- Your status line looks the same, because the input goes on to your previous command unchanged.
+- A backup of `settings.json` is saved next to it.
+- Without this step, Corral falls back to the usage cache in `.claude.json`, which Claude Code refreshes only now and then.
+
+### Keys
+
+All keys are in the `layout:scaylart-corral` section, so they never change your other layouts.
+
+| key | does |
+|---|---|
+| ⌘K | jump to agent, space, file or PR |
+| ⌘J | next agent that needs you |
+| ⌘T | new terminal |
+| ⌘N | new space |
+| ⌘P | find a file (opens the Files panel) |
+| ⌘⇧H | screenshot mode: made-up names for folders, spaces, agents, accounts and branches |
+| 1 to 5 | in the + menu, start that agent |
+| r | in the Dashboard, refresh |
+
+## What Corral runs
+
+Mods are trusted code. Corral:
+- runs `git` read-only in the focused repository (with fsmonitor, hooks, external diff and filters turned off), and `git add` and `git commit` when you click Commit;
+- runs `gh` for PRs, checks, failed job logs and issues;
+- runs `hc` to read the focused terminal (to find issue numbers and an agent's question) and to send text to an agent when you click "Send failure to agent" or "Ask agent to write it";
+- runs `ps` to match agents to accounts;
+- reads the Claude Code and Codex files named above;
+- writes only under `~/.config/herdr-app/data/corral/`.
+
+## Development
+
+```sh
+node --test tests/*.test.mjs   # quota model, history stats, parsers, contrast, shared copies
+tools/sync.sh                  # copy shared/*.js into every mod after editing them
+tools/reload.sh                # load edited mods into a running Herdr
+```
+
+## Credits
+
+- [herdr-issues](https://github.com/jankeesvw/herdr-issues) by Jankees van Woezik (MIT): the Issues panel's cache, sync, terminal mentions and gh actions.
+- [herdr-agent-usage](https://github.com/senna-lang/herdr-agent-usage) by senna (MIT): the quota model (bands, run-out projection), ported to JavaScript.
+- [herdr-powertools](https://github.com/stefanoginella/herdr-powertools) by Stefano Ginella (Apache-2.0): the folder model and the screenshot-mode name aliases, copied unchanged.
+- [Herdr](https://herdr.dev) shipped mods (Apache-2.0): the tab bar, + menu and Files panel start from them.
+- [dg-workbench](https://github.com/dobraga/herdr-mods) by dobraga and [Hyper View](https://github.com/MarcelSeremak/Hyper-View-Herdr) by Marcel S: structure and Dashboard ideas. No code was copied.
+- Bricolage Grotesque and Instrument Sans (SIL OFL 1.1), Lucide icons (ISC).
+
+See [NOTICE](NOTICE) for each file. Corral is MIT licensed ([LICENSE](LICENSE)).
