@@ -120,14 +120,14 @@
                               "id": "files",
                               "type": "block",
                               "content": {
-                                "mod": "files"
+                                "mod": "corral-files"
                               }
                             },
                             {
                               "id": "changes",
                               "type": "block",
                               "content": {
-                                "mod": "changes"
+                                "mod": "corral-changes"
                               }
                             }
                           ]

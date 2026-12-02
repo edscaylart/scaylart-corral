@@ -133,6 +133,11 @@ export function track(prev, list, now) {
 
 // ---------- git ----------
 
+// Prefix for git calls Corral makes on its own (status, ls-files, log, diff): a repository's
+// config can't make them run a program (core.fsmonitor) or take locks. Commands the person
+// starts (commit) run git normally, hooks included.
+export const SAFE_GIT = ["--no-optional-locks", "-c", "core.fsmonitor=false", "-c", "core.untrackedCache=false"];
+
 // `git status --porcelain=v1 -z --no-renames` to [{ path, code, staged }]: code A (added or
 // untracked), D (deleted) or M (anything else changed); staged when the index has the change.
 export function parseStatus(text) {
@@ -164,4 +169,57 @@ export function pickAgents(known, accounts) {
   });
   const others = (known ?? []).filter((k) => k.installed && !used.has(k.key));
   return { numbered, others };
+}
+
+// ---------- search ----------
+
+// Subsequence match with a score: consecutive letters, word starts and the file name count
+// more; shorter paths win ties. Returns the best `limit` items, best first.
+export function score(text, query) {
+  const t = text.toLowerCase(), q = query.toLowerCase().replace(/\s+/g, "");
+  if (!q) return 0;
+  const base = t.lastIndexOf("/") + 1;
+  let ti = 0, s = 0, run = 0;
+  for (const ch of q) {
+    const at = t.indexOf(ch, ti);
+    if (at < 0) return -1;
+    run = at === ti ? run + 1 : 0;
+    s += 1 + run * 2 + (at === 0 || "/-_. ".includes(t[at - 1]) ? 3 : 0) + (at >= base ? 1 : 0);
+    ti = at + 1;
+  }
+  return s - t.length * 0.01;
+}
+
+export function fuzzy(items, query, limit = 50, key = (x) => x) {
+  return items
+    .map((x) => [x, score(key(x), query)])
+    .filter(([, s]) => s >= 0)
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, limit)
+    .map(([x]) => x);
+}
+
+// `git diff --numstat` to { path: { add, del } } (binary files count 0).
+export function parseNumstat(text) {
+  const out = {};
+  for (const line of String(text ?? "").split("\n")) {
+    const m = line.match(/^(\d+|-)\t(\d+|-)\t(.+)$/);
+    if (m) out[m[3]] = { add: Number(m[1]) || 0, del: Number(m[2]) || 0 };
+  }
+  return out;
+}
+
+// A unified diff to lines with a kind for coloring: add, del, hunk, meta, ctx. Tabs become spaces.
+export function parseDiff(text, max = 1500) {
+  const lines = String(text ?? "").replace(/\n$/, "").split("\n");
+  const out = lines.slice(0, max).map((raw) => {
+    const t = raw.replace(/\t/g, "    ");
+    if (t.startsWith("+++") || t.startsWith("---") || t.startsWith("diff ") || t.startsWith("index ") || t.startsWith("new file") || t.startsWith("deleted file")) return { kind: "meta", text: t };
+    if (t.startsWith("@@")) return { kind: "hunk", text: t };
+    if (t.startsWith("+")) return { kind: "add", text: t };
+    if (t.startsWith("-")) return { kind: "del", text: t };
+    return { kind: "ctx", text: t };
+  });
+  if (lines.length > max) out.push({ kind: "meta", text: `… ${lines.length - max} more lines` });
+  return out;
 }

@@ -11,7 +11,7 @@
 
 import { View, div } from "gpui-kit";
 import { agents, appHome, checking, exec, focused, home, readTextFile, setShared, shared, spaces, watchFolder, window } from "herdr";
-import { parseConfig, parsePs, accountFor, track, parseStatus } from "./logic.js";
+import { parseConfig, parsePs, accountFor, track, parseStatus, SAFE_GIT } from "./logic.js";
 
 const FOLDERS = "space.folders";
 
@@ -46,10 +46,10 @@ export default class Core extends View {
       let next = { cwd, on, root: null, branch: null, files: [] };
       try {
         if (cwd) {
-          const head = await exec("git", ["rev-parse", "--show-toplevel", "--abbrev-ref", "HEAD"], { cwd, on, timeout: 5000 });
+          const head = await exec("git", [...SAFE_GIT, "rev-parse", "--show-toplevel", "--abbrev-ref", "HEAD"], { cwd, on, timeout: 5000 });
           if (head.code === 0) {
             const [root, branch] = head.stdout.trim().split("\n");
-            const st = await exec("git", ["status", "--porcelain=v1", "-z", "--no-renames", "--untracked-files=all"], { cwd: root, on, timeout: 10000 });
+            const st = await exec("git", [...SAFE_GIT, "status", "--porcelain=v1", "-z", "--no-renames", "--untracked-files=all"], { cwd: root, on, timeout: 10000 });
             next = { cwd, on, root, branch, files: st.code === 0 ? parseStatus(st.stdout) : [] };
           }
         }
@@ -99,6 +99,8 @@ export default class Core extends View {
   }
 
   render(cx) {
+    const poke = shared("corral.repo.poke") ?? 0;
+    if (poke !== this.poke) { const first = this.poke === undefined; this.poke = poke; if (!first) this.repo(cx, true); }
     this.repo(cx, false);
     const tabs = Object.fromEntries(spaces().flatMap((s) => s.tabs.map((t) => [t.id, t])));
     const list = agents().map((a) => {

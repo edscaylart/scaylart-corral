@@ -2,3 +2,6 @@
 *.tmp
 node_modules/
 preview-raw*.png
+gpui-kit.d.ts
+herdr.d.ts
+jsconfig.json

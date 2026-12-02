@@ -92,3 +92,20 @@ test("pickAgents orders the + menu and marks missing agents", () => {
   assert.deepEqual(numbered.map((a) => [a.key, a.installed]), [["claude", true], ["claude-work", true], ["codex", true], ["opencode", false], ["antigravity", false]]);
   assert.deepEqual(others.map((a) => a.key), ["pi"]);
 });
+
+import { fuzzy } from "../shared/logic.js";
+test("fuzzy prefers file names and word starts", () => {
+  const files = ["src/components/Button.tsx", "docs/button-guide.md", "src/lib/bitbucket.ts", "README.md"];
+  assert.deepEqual(fuzzy(files, "button").sort(), ["docs/button-guide.md", "src/components/Button.tsx"]);
+  assert.equal(fuzzy(files, "comp/butt")[0], "src/components/Button.tsx");
+  assert.deepEqual(fuzzy(files, "zzz"), []);
+  assert.equal(fuzzy(files, "rdm")[0], "README.md");
+});
+
+import { parseNumstat, parseDiff } from "../shared/logic.js";
+test("parseNumstat and parseDiff", () => {
+  assert.deepEqual(parseNumstat("3\t1\tsrc/a.js\n-\t-\timg.png\n"), { "src/a.js": { add: 3, del: 1 }, "img.png": { add: 0, del: 0 } });
+  const d = parseDiff("diff --git a/x b/x\n--- a/x\n+++ b/x\n@@ -1,2 +1,2 @@\n ctx\n-old\n+new\n");
+  assert.deepEqual(d.map((l) => l.kind), ["meta", "meta", "meta", "hunk", "ctx", "del", "add"]);
+  assert.equal(parseDiff("a\nb\nc", 2).at(-1).text, "… 1 more lines");
+});
