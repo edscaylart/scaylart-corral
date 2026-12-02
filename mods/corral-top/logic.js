@@ -492,3 +492,23 @@ export function lastHours(series, now, n = 12) {
 export function minutes(m) {
   return ago(m * 60000) === "now" ? "0m" : ago(m * 60000);
 }
+
+// ---------- space tiles ----------
+
+// Two letters for a space's tile: the first letters of its first two words ("caixa-dois" CD,
+// "levelsCore" LC), else its first two letters ("acme" AC); "~" stays "~".
+export function initials(name) {
+  const s = String(name ?? "").trim();
+  if (!s || s === "~") return s || "?";
+  const words = s.replace(/([a-z])([A-Z])/g, "$1 $2").split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+  if (words.length >= 2) return (words[0][0] + words[1][0]).toUpperCase();
+  const w = words[0] ?? s;
+  return [...w].slice(0, 2).join("").toUpperCase();
+}
+
+// A stable color token for a name (the tile's border).
+export function tileColor(name) {
+  let h = 7;
+  for (const ch of String(name ?? "")) h = (h * 31 + ch.codePointAt(0)) >>> 0;
+  return ["tide", "amber", "accent", "success"][h % 4];
+}

@@ -2,6 +2,8 @@
 // account from data/corral/config.json (an account with "run"), Codex, OpenCode and
 // Antigravity, numbered 1 to 5, the ones not installed shown disabled; then New space,
 // New worktree… and Open worktree…. Installed agents come from knownAgents(), not a fixed list.
+// With props.space (the sidebar's + on a space row) it starts things in that space and leaves out
+// New space and the worktree rows.
 // Built on Herdr's `new-menu` mod (Apache-2.0): see NOTICE.
 
 import { View, div, svg, image } from "gpui-kit";
@@ -14,8 +16,14 @@ import { pickAgents } from "./logic.js";
 const KNOWN = "new-menu.agents"; // the cache Herdr's own + menu keeps, shown while checking again
 
 export default class NewMenu extends View {
+  // The space things start in: the one the sidebar named, else the shown one.
+  target() {
+    const id = props()?.space;
+    return spaces().find((s) => (id ? s.id === id : s.active));
+  }
+
   init(_props, cx) {
-    const machine = spaces().find((s) => s.active)?.machine ?? null;
+    const machine = this.target()?.machine ?? null;
     this.agents = shared(KNOWN)?.[machine ?? ""] ?? [];
     this.handle = cx.focus_handle();
     this.handle.focus();
@@ -44,7 +52,7 @@ export default class NewMenu extends View {
   start(agent) {
     if (this.started) return;
     this.started = true;
-    const space = spaces().find((s) => s.active);
+    const space = this.target();
     closeOverlay(props().overlay);
     run("tab.new", { name: agent.name, space: space?.id, argv: agent.run });
   }
@@ -72,7 +80,8 @@ export default class NewMenu extends View {
 
   render() {
     const c = tk();
-    const space = spaces().find((s) => s.active);
+    const space = this.target();
+    const only = Boolean(props()?.space);
     const spaceName = space ? (hidden() ? alias.project(space.name) : space.name) : "a new space";
     const folder = panes().find((p) => p.focused)?.cwd;
     const { numbered, others } = this.list();
@@ -86,9 +95,9 @@ export default class NewMenu extends View {
       .children(numbered.map((a, i) => this.row(`agent-${a.key}`, this.agentIcon(a), a.name, () => run("tab.new", { name: a.name, space: space?.id, argv: a.run }), a.installed ? String(i + 1) : "not installed", a.installed)))
       .children(others.map((a) => this.row(`agent-${a.key}`, this.agentIcon(a), a.name, () => run("tab.new", { name: a.name, space: space?.id, argv: a.run }))))
       .when(this.failed, (el) => el.child(div().px(10).py(6).font_family(FONT.body).text_size(12).text_color(c.muted).child("Could not check which agents are installed")))
-      .child(div().h(1).mx(4).my(4).bg(c.line))
+      .when(!only, (el) => el.child(div().h(1).mx(4).my(4).bg(c.line))
       .child(this.row("space", icon("plus", 16, c.muted), "New space", () => run("space.new"), "⌘N"))
       .child(this.row("worktree", icon("git-branch", 16, c.muted), "New worktree…", () => openOverlay({ mod: "worktree", kind: "dialog", width: 460, height: 280, props: { space: space?.id, folder, action: "new" } }), "", Boolean(space)))
-      .child(this.row("worktree-open", icon("git-branch", 16, c.muted), "Open worktree…", () => openOverlay({ mod: "worktree", kind: "dialog", width: 560, height: 480, props: { space: space?.id, folder, action: "open" } }), "", Boolean(space)));
+      .child(this.row("worktree-open", icon("git-branch", 16, c.muted), "Open worktree…", () => openOverlay({ mod: "worktree", kind: "dialog", width: 560, height: 480, props: { space: space?.id, folder, action: "open" } }), "", Boolean(space))));
   }
 }

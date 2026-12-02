@@ -16,7 +16,7 @@ import { spaces, machines, agents, terminals, panes, run, openOverlay, closeOver
 import * as model from "./model.js";
 import * as alias from "./alias.js";
 import { tk, FONT, icon, mark, WORD, eyebrow, iconButton, hidden, primary, secondary, accountName } from "./ui.js";
-import { folderColor, summary, subSummary, ago, urgent } from "./logic.js";
+import { folderColor, summary, subSummary, ago, urgent, initials, tileColor } from "./logic.js";
 
 const MOD = "corral-sidebar";
 const stop = (_e, cx) => cx.stop_propagation();
@@ -26,6 +26,7 @@ export default class Sidebar extends View {
     const p = props() ?? {};
     this.mode = p.dialog ? "dialog" : p.menu ? "menu" : "sidebar";
     this.open = new Set(JSON.parse(localStorage.getItem("subs.open") ?? "[]"));
+    this.folded = new Set(JSON.parse(localStorage.getItem("spaces.folded") ?? "[]"));
     this.width = 288;
     if (this.mode === "dialog") {
       this.input = InputState.new({ placeholder: "Folder name", value: p.name ?? "" });
@@ -162,18 +163,34 @@ export default class Sidebar extends View {
         : div().font_family(FONT.mono).font_medium().text_size(11).text_color(c.muted).child(String(count)));
   }
 
-  spaceRow(s, depth) {
+  toggleSpace(id) {
+    this.folded.has(id) ? this.folded.delete(id) : this.folded.add(id);
+    localStorage.setItem("spaces.folded", JSON.stringify([...this.folded]));
+  }
+
+  // Chevron (folds its agents), a two-letter tile, the name, a + that starts a terminal or an
+  // agent in this space, and the machine (or, folded, what its agents are doing).
+  spaceRow(s, depth, statuses) {
     const c = tk();
     const name = hidden() ? alias.project(s.name) : s.name;
     const where = s.machine ? (hidden() ? alias.machine(s.machine) : s.machine) : "local";
-    return h_flex().id(`space-${s.id}`).h(30).pl(12 + depth * 18).pr(12).gap(8).items_center().flex_none()
+    const folded = this.folded.has(s.id);
+    const sum = folded ? summary(statuses) : "";
+    return h_flex().id(`space-${s.id}`).h(32).pl(8 + depth * 16).pr(8).gap(8).items_center().flex_none()
       .bg(s.active ? c.raised : c.surface).hover((st) => st.bg(c.raised))
       .when(s.active, (el) => el.border_l(2).border_color(c.accent))
       .on_click(() => run("space.select", { id: s.id }))
       .on_mouse_down("right", (_e, cx) => { cx.stop_propagation(); openOverlay({ mod: MOD, kind: "popup", width: 220, height: 240, props: { menu: "space", id: s.id } }); })
-      .child(icon(s.machine ? "server" : "folder", 14, c.muted))
+      .child(div().id(`fold-${s.id}`).size(16).flex_none().flex().items_center().justify_center()
+        .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
+        .on_click((_e, cx) => { cx.stop_propagation(); this.toggleSpace(s.id); cx.notify(); })
+        .child(icon(folded ? "chevron-right" : "chevron-down", 12, c.muted)))
+      .child(div().size(20).flex_none().flex().items_center().justify_center().rounded(2)
+        .border(1).border_color(c[tileColor(s.name)]).bg(c.surface)
+        .font_family(FONT.mono).font_semibold().text_size(10).text_color(c.ink).child(initials(name)))
       .child(div().flex_1().min_w(0).truncate().font_family(FONT.body).font_semibold().text_size(13).text_color(s.active ? c.ink : c.muted).child(name))
-      .child(div().font_family(FONT.mono).font_medium().text_size(11).text_color(c.muted).child(where));
+      .child(iconButton(`add-${s.id}`, "plus", () => openOverlay({ mod: "corral-new", kind: "popup", width: 300, height: 256, props: { space: s.id } }), { tip: "Start a terminal or an agent here", size: 20, icon: 14 }))
+      .child(div().max_w(96).truncate().font_family(FONT.mono).font_medium().text_size(11).text_color(c.muted).child(sum || where));
   }
 
   agentRow(a, depth, tab) {
@@ -250,8 +267,9 @@ export default class Sidebar extends View {
     const rows = [];
 
     const spaceBlock = (s, depth) => {
-      rows.push(this.spaceRow(s, depth));
-      for (const a of top.filter((x) => x.space === s.id)) {
+      const mine = top.filter((x) => x.space === s.id);
+      rows.push(this.spaceRow(s, depth, mine.map((a) => a.status).sort(urgent)));
+      for (const a of this.folded.has(s.id) ? [] : mine) {
         order.push(a.address);
         const tab = s.tabs.find((t) => t.id === a.tab);
         rows.push(this.agentRow(a, depth + 1, tab));

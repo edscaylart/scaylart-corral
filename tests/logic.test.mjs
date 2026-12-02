@@ -151,3 +151,14 @@ test("untrusted text: oneLine and safeMarkdown", () => {
   assert.ok(out.includes("`file:///kept`"));
   assert.ok(out.includes("[img](https://i/x.png)") && !out.includes("![img]"));
 });
+
+import { initials, tileColor } from "../shared/logic.js";
+test("initials take two words, else two letters", () => {
+  assert.equal(initials("caixa-dois"), "CD");
+  assert.equal(initials("levelsCore"), "LC");
+  assert.equal(initials("acme"), "AC");
+  assert.equal(initials("design system v2"), "DS");
+  assert.equal(initials("~"), "~");
+  assert.equal(initials(""), "?");
+  assert.equal(tileColor("caixa-dois"), tileColor("caixa-dois"));
+});
