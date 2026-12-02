@@ -9,7 +9,7 @@ import { View, div } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input } from "gpui-base";
 import { exec, readTextFile, shared, setShared, agents, focused, hc, notify } from "herdr";
 import { tk, FONT, icon, eyebrow, mono, primary, secondary, hidden } from "./ui.js";
-import { SAFE_GIT, parseNumstat, parseDiff } from "./logic.js";
+import { gitArgs, parseNumstat, parseDiff } from "./logic.js";
 import * as alias from "./alias.js";
 
 const MSG = ".git/CORRAL_COMMIT_MSG";
@@ -34,7 +34,7 @@ export default class Changes extends View {
 
   git(args, opts = {}) {
     const r = this.repo();
-    return exec("git", [...SAFE_GIT, ...args], { cwd: r.root, on: r.on, timeout: 20000, ...opts });
+    return exec("git", [...gitArgs(r.filters ?? []), ...args], { cwd: r.root, on: r.on, timeout: 20000, ...opts });
   }
 
   // +/− per file: numstat for tracked files, line counts for new ones.

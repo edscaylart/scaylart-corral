@@ -6,12 +6,16 @@
 //   - keeps since when each agent has its status in shared "corral.since" and appends every
 //     change to data/corral/history.jsonl (the Dashboard's charts read it);
 //   - follows the focused terminal's repository (branch, changed files) into shared
-//     "corral.repo" { cwd, on, root, branch, files: [{ path, code }] } for the tab bar and panels.
+//     "corral.repo" { cwd, on, root, branch, filters, files: [{ path, code }] } for the tab bar and panels;
+//   - every minute, that repository's open pull requests with their checks (gh) into shared
+//     "corral.prs" { slug, root, at, open: [...] } and the count into "corral.prs.count".
 // It draws nothing.
 
 import { View, div } from "gpui-kit";
 import { agents, appHome, checking, exec, focused, home, readTextFile, setShared, shared, spaces, watchFolder, window } from "herdr";
-import { parseConfig, parsePs, accountFor, track, parseStatus, SAFE_GIT } from "./logic.js";
+import { parseConfig, parsePs, accountFor, track, parseStatus, SAFE_GIT, gitArgs, filterNames, ci } from "./logic.js";
+
+const PR_FIELDS = "number,title,author,headRefName,isDraft,reviewDecision,statusCheckRollup,updatedAt,url";
 
 const FOLDERS = "space.folders";
 
@@ -30,6 +34,38 @@ export default class Core extends View {
     this.scan(cx);
     cx.timer.every(10_000, (cx) => this.scan(cx));
     cx.timer.every(8_000, (cx) => { if (window()?.visible !== false) this.repo(cx, true); });
+    this.slugs = {};
+    cx.timer.every(60_000, (cx) => { if (window()?.visible !== false) this.prs(cx); });
+  }
+
+  // gh's owner/name for a repository root, cached; null when it has no GitHub remote.
+  async slug(root, on) {
+    const k = `${on ?? ""}:${root}`;
+    if (k in this.slugs) return this.slugs[k];
+    const r = await exec("gh", ["repo", "view", "--json", "nameWithOwner", "-q", ".nameWithOwner"], { cwd: root, on, timeout: 15000 }).catch(() => null);
+    this.slugs[k] = r?.code === 0 ? r.stdout.trim() || null : null;
+    return this.slugs[k];
+  }
+
+  prs(cx) {
+    const repo = shared("corral.repo");
+    if (!repo?.root || this.prBusy) return;
+    this.prBusy = true;
+    cx.spawn(async () => {
+      let next;
+      try {
+        const slug = await this.slug(repo.root, repo.on);
+        if (!slug) next = { root: repo.root, slug: null, at: Date.now(), open: [], error: "No GitHub remote" };
+        else {
+          const r = await exec("gh", ["pr", "list", "-R", slug, "--state", "open", "--limit", "100", "--json", PR_FIELDS], { on: repo.on, timeout: 30000 });
+          if (r.code !== 0) next = { root: repo.root, slug, at: Date.now(), open: [], error: (r.stderr || "gh failed").trim().split("\n")[0] };
+          else next = { root: repo.root, slug, at: Date.now(), open: JSON.parse(r.stdout).map(compactPr) };
+        }
+      } catch (e) { next = { root: repo.root, slug: null, at: Date.now(), open: [], error: String(e.message ?? e) }; }
+      this.prBusy = false;
+      setShared("corral.prs", next);
+      if (shared("corral.prs.count") !== next.open.length) setShared("corral.prs.count", next.open.length);
+    });
   }
 
   // The focused terminal's repository; `force` re-reads it even when the folder didn't change.
@@ -49,8 +85,10 @@ export default class Core extends View {
           const head = await exec("git", [...SAFE_GIT, "rev-parse", "--show-toplevel", "--abbrev-ref", "HEAD"], { cwd, on, timeout: 5000 });
           if (head.code === 0) {
             const [root, branch] = head.stdout.trim().split("\n");
-            const st = await exec("git", [...SAFE_GIT, "status", "--porcelain=v1", "-z", "--no-renames", "--untracked-files=all"], { cwd: root, on, timeout: 10000 });
-            next = { cwd, on, root, branch, files: st.code === 0 ? parseStatus(st.stdout) : [] };
+            const fc = await exec("git", [...SAFE_GIT, "config", "--get-regexp", "^filter\\."], { cwd: root, on, timeout: 5000 }).catch(() => null);
+            const filters = filterNames(fc?.stdout);
+            const st = await exec("git", [...gitArgs(filters), "status", "--porcelain=v1", "-z", "--no-renames", "--untracked-files=all"], { cwd: root, on, timeout: 10000 });
+            next = { cwd, on, root, branch, filters, files: st.code === 0 ? parseStatus(st.stdout) : [] };
           }
         }
       } catch { /* not a repo, or the machine is away */ }
@@ -99,6 +137,9 @@ export default class Core extends View {
   }
 
   render(cx) {
+    const root = shared("corral.repo")?.root ?? null;
+    const prPoke = shared("corral.prs.poke") ?? 0;
+    if ((root !== this.prRoot || prPoke !== this.prPoke) && !checking()) { this.prRoot = root; this.prPoke = prPoke; this.prs(cx); }
     const poke = shared("corral.repo.poke") ?? 0;
     if (poke !== this.poke) { const first = this.poke === undefined; this.poke = poke; if (!first) this.repo(cx, true); }
     this.repo(cx, false);
@@ -115,4 +156,12 @@ export default class Core extends View {
     }
     return div();
   }
+}
+
+// What the panels need of a PR, with its checks summed up (not gh's whole rollup).
+export function compactPr(p) {
+  return {
+    number: p.number, title: p.title, author: p.author?.login ?? null, branch: p.headRefName,
+    draft: p.isDraft, review: p.reviewDecision || null, updated: p.updatedAt, url: p.url, ci: ci(p.statusCheckRollup),
+  };
 }

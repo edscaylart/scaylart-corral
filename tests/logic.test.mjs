@@ -109,3 +109,23 @@ test("parseNumstat and parseDiff", () => {
   assert.deepEqual(d.map((l) => l.kind), ["meta", "meta", "meta", "hunk", "ctx", "del", "add"]);
   assert.equal(parseDiff("a\nb\nc", 2).at(-1).text, "… 1 more lines");
 });
+
+import { check, ci } from "../shared/logic.js";
+test("ci sums checks: failed beats running beats passed", () => {
+  const run = { __typename: "CheckRun", name: "test", status: "COMPLETED", conclusion: "FAILURE", detailsUrl: "https://github.com/o/r/actions/runs/12/job/34" };
+  assert.deepEqual([check(run).state, check(run).run, check(run).job], ["failed", "12", "34"]);
+  assert.equal(check({ __typename: "CheckRun", status: "IN_PROGRESS" }).state, "running");
+  assert.equal(check({ __typename: "StatusContext", context: "ci/x", state: "SUCCESS" }).state, "passed");
+  assert.equal(check({ __typename: "CheckRun", status: "COMPLETED", conclusion: "SKIPPED" }).state, "skipped");
+  assert.equal(ci([run, { __typename: "CheckRun", status: "QUEUED" }]).state, "failed");
+  assert.equal(ci([{ __typename: "CheckRun", status: "QUEUED" }]).state, "running");
+  assert.equal(ci([]).state, "none");
+});
+
+import { filterNames, gitArgs } from "../shared/logic.js";
+test("gitArgs switches off every filter the repo config names", () => {
+  const names = filterNames("filter.lfs.clean git-lfs clean -- %f\nfilter.lfs.smudge git-lfs smudge\nfilter.evil.process sh -c x\ncore.bare false\n");
+  assert.deepEqual(names, ["lfs", "evil"]);
+  const args = gitArgs(names);
+  assert.ok(args.includes("filter.evil.process=") && args.includes("filter.lfs.clean=") && args.includes("core.fsmonitor=false"));
+});

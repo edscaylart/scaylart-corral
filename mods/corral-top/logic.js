@@ -133,10 +133,26 @@ export function track(prev, list, now) {
 
 // ---------- git ----------
 
-// Prefix for git calls Corral makes on its own (status, ls-files, log, diff): a repository's
-// config can't make them run a program (core.fsmonitor) or take locks. Commands the person
-// starts (commit) run git normally, hooks included.
-export const SAFE_GIT = ["--no-optional-locks", "-c", "core.fsmonitor=false", "-c", "core.untrackedCache=false"];
+// Prefix for git calls Corral makes on its own (status, ls-files, log, diff), so a repository's
+// own .git/config is less able to run programs or take locks: no fsmonitor, no hooks, no
+// external diff. Clean/smudge filters are turned off too, by name (gitArgs). Commands the
+// person starts (commit) run plain git, hooks included.
+export const SAFE_GIT = ["--no-optional-locks", "-c", "core.fsmonitor=false", "-c", "core.untrackedCache=false", "-c", "core.hooksPath=/dev/null", "-c", "diff.external="];
+
+// `git config --get-regexp '^filter\.'` output to the filter names it defines.
+export function filterNames(text) {
+  const names = new Set();
+  for (const line of String(text ?? "").split("\n")) {
+    const m = line.match(/^filter\.(.+)\.(clean|smudge|process|required)\s/);
+    if (m) names.add(m[1]);
+  }
+  return [...names];
+}
+
+// SAFE_GIT plus every named filter switched off.
+export function gitArgs(filters = []) {
+  return [...SAFE_GIT, ...filters.flatMap((n) => ["-c", `filter.${n}.clean=`, "-c", `filter.${n}.smudge=`, "-c", `filter.${n}.process=`, "-c", `filter.${n}.required=false`])];
+}
 
 // `git status --porcelain=v1 -z --no-renames` to [{ path, code, staged }]: code A (added or
 // untracked), D (deleted) or M (anything else changed); staged when the index has the change.
@@ -223,3 +239,33 @@ export function parseDiff(text, max = 1500) {
   if (lines.length > max) out.push({ kind: "meta", text: `… ${lines.length - max} more lines` });
   return out;
 }
+
+// ---------- pull requests ----------
+
+// One check from gh's statusCheckRollup to { name, state, url, run, job }: state is passed,
+// failed, running or skipped. `run`/`job`: GitHub Actions ids when the link has them.
+export function check(c) {
+  const name = c.name ?? c.context ?? "check";
+  const url = c.detailsUrl ?? c.targetUrl ?? null;
+  let state;
+  if (c.__typename === "StatusContext" || c.state) {
+    const s = String(c.state ?? "").toUpperCase();
+    state = s === "SUCCESS" ? "passed" : s === "FAILURE" || s === "ERROR" ? "failed" : "running";
+  } else if (String(c.status ?? "").toUpperCase() !== "COMPLETED") state = "running";
+  else {
+    const k = String(c.conclusion ?? "").toUpperCase();
+    state = k === "SUCCESS" || k === "NEUTRAL" ? "passed" : k === "SKIPPED" || k === "STALE" ? "skipped" : "failed";
+  }
+  const m = url?.match(/\/actions\/runs\/(\d+)(?:\/job\/(\d+))?/);
+  return { name, state, url, run: m?.[1] ?? null, job: m?.[2] ?? null, workflow: c.workflowName ?? null };
+}
+
+// A PR's checks summed up: state failed > running > passed > none, and counts.
+export function ci(rollup) {
+  const list = (rollup ?? []).map(check);
+  const n = (s) => list.filter((x) => x.state === s).length;
+  const state = n("failed") ? "failed" : n("running") ? "running" : n("passed") ? "passed" : "none";
+  return { state, failed: n("failed"), running: n("running"), passed: n("passed"), list };
+}
+
+export const CI_WORD = { failed: "failing", running: "running", passed: "passing", none: "no checks" };

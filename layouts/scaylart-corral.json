@@ -129,6 +129,13 @@
                               "content": {
                                 "mod": "corral-changes"
                               }
+                            },
+                            {
+                              "id": "prs",
+                              "type": "block",
+                              "content": {
+                                "mod": "corral-prs"
+                              }
                             }
                           ]
                         }

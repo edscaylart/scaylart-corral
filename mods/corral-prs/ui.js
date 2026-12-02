@@ -1,0 +1,130 @@
+// Corral's shared look: Scaylart.Dev tokens, fonts and small pieces every Corral mod draws.
+// A mod imports only from its own folder, so tools/sync.sh copies this file into each
+// mods/corral-*/ folder. Edit shared/ui.js, never the copies (tests/sync.test.mjs checks).
+
+import { div, svg } from "gpui-kit";
+import { h_flex } from "gpui-base";
+import { settings, shared } from "herdr";
+export { ago } from "./logic.js";
+
+export const TOKENS = {
+  dark: {
+    surface: "#14110E", raised: "#1E1A16", sunken: "#0E0C0A",
+    ink: "#F5EFE6", muted: "#B3A89A", line: "#332D26", strong: "#8C8173",
+    brand: "#D9693A", brandHover: "#E5784A", onBrand: "#14110E", accent: "#E8855A",
+    tide: "#5EEAD4", amber: "#F0BA5C", success: "#5BD69A", danger: "#FF8A80", focus: "#E8855A",
+  },
+  light: {
+    surface: "#FBF8F4", raised: "#FFFFFF", sunken: "#F2ECE3",
+    ink: "#1A1612", muted: "#5E554B", line: "#E6DED3", strong: "#8A7F72",
+    brand: "#D9693A", brandHover: "#CE5F31", onBrand: "#1A1612", accent: "#A8431A",
+    tide: "#0F766E", amber: "#B7791F", success: "#17724F", danger: "#B42318", focus: "#A8431A",
+  },
+};
+
+// amber is fill only (squares, bars): light amber is 3.4:1 on surface, below the 4.5:1 text rule.
+
+export const FONT = { head: "Bricolage Grotesque", body: "Instrument Sans", mono: "JetBrains Mono" };
+
+// The tokens for the appearance shown now.
+export function tk() {
+  return settings()?.dark === false ? TOKENS.light : TOKENS.dark;
+}
+
+export const ICONS = "mods/corral-top/icons";
+export function icon(name, size = 16, color) {
+  const el = svg(`${ICONS}/${name}.svg`).size(size).flex_none();
+  return color ? el.text_color(color) : el;
+}
+
+// Status is never color alone: a shape and a word.
+export const WORD = { blocked: "needs you", working: "working", done: "done", idle: "idle" };
+export function mark(status, size = 10) {
+  const c = tk();
+  const base = div().size(size).flex_none();
+  if (status === "blocked") return base.bg(c.brand);
+  if (status === "working") return base.rounded(size).border(2).border_color(c.tide);
+  if (status === "done") return base.rounded(size).bg(c.success);
+  return base.rounded(size).border(1.5).border_color(c.strong);
+}
+export function statusColor(status) {
+  const c = tk();
+  return { blocked: c.accent, working: c.tide, done: c.success }[status] ?? c.muted;
+}
+
+// 12px uppercase JetBrains Mono label in accent-text.
+export function eyebrow(text, color) {
+  return div().font_family(FONT.mono).font_semibold().text_size(12).text_color(color ?? tk().accent).child(String(text).toUpperCase());
+}
+
+export function mono(text, size = 12, color) {
+  return div().font_family(FONT.mono).font_medium().text_size(size).text_color(color ?? tk().muted).child(String(text));
+}
+
+export function heading(text, size = 20) {
+  return div().font_family(FONT.head).font_semibold().text_size(size).text_color(tk().ink).truncate().child(String(text));
+}
+
+const stop = (_e, cx) => cx.stop_propagation();
+
+// Primary: brand fill, on-brand text, 2px corners.
+export function primary(id, label, onClick, opts = {}) {
+  const c = tk();
+  const off = opts.disabled;
+  return h_flex().id(id).h(opts.h ?? 28).px(12).gap(8).items_center().flex_none().rounded(2)
+    .bg(off ? c.line : c.brand).text_color(off ? c.muted : c.onBrand)
+    .font_family(FONT.body).font_semibold().text_size(opts.size ?? 13)
+    .when(!off, (el) => el.hover((s) => s.bg(c.brandHover)).on_click((e, cx) => { cx.stop_propagation(); onClick(e, cx); }))
+    .on_mouse_down("left", stop)
+    .children(Array.isArray(label) ? label : [label]);
+}
+
+// Secondary: line-strong border, ink text.
+export function secondary(id, label, onClick, opts = {}) {
+  const c = tk();
+  const off = opts.disabled;
+  return h_flex().id(id).h(opts.h ?? 28).px(10).gap(6).items_center().flex_none().rounded(2)
+    .border(1).border_color(c.strong).text_color(off ? c.strong : c.ink)
+    .font_family(FONT.body).font_semibold().text_size(opts.size ?? 13)
+    .when(!off, (el) => el.hover((s) => s.bg(c.raised)).on_click((e, cx) => { cx.stop_propagation(); onClick(e, cx); }))
+    .on_mouse_down("left", stop)
+    .children(Array.isArray(label) ? label : [label]);
+}
+
+// Quiet icon button.
+export function iconButton(id, name, onClick, opts = {}) {
+  const c = tk();
+  return div().id(id).size(opts.size ?? 24).flex_none().flex().items_center().justify_center().rounded(2)
+    .text_color(opts.color ?? c.muted).hover((s) => s.bg(c.raised).text_color(c.ink))
+    .on_mouse_down("left", stop)
+    .on_click((e, cx) => { cx.stop_propagation(); onClick(e, cx); })
+    .when(Boolean(opts.tip), (el) => el.tooltip(opts.tip))
+    .child(icon(name, opts.icon ?? 16));
+}
+
+// A 2px-cornered tag: a word, optionally a shape before it.
+export function tag(text, color, opts = {}) {
+  const c = tk();
+  return h_flex().h(20).px(6).gap(5).items_center().flex_none().rounded(2).border(1).border_color(opts.border ?? c.line)
+    .font_family(FONT.mono).font_medium().text_size(11).text_color(color ?? c.muted)
+    .when(Boolean(opts.mark), (el) => el.child(opts.mark))
+    .child(String(text));
+}
+
+export function statusChip(status, time) {
+  return tag(time ? `${WORD[status] ?? "idle"} · ${time}` : WORD[status] ?? "idle", statusColor(status), { mark: mark(status, 8) });
+}
+
+// Screenshot mode: powertools' hide-names sets shared `names.hidden`.
+export function hidden() {
+  return Boolean(shared("names.hidden"));
+}
+
+// The macOS-style label of a key binding, "cmd-k" -> "⌘K".
+export function keyLabel(keys) {
+  if (!keys) return "";
+  const names = { cmd: "⌘", ctrl: "⌃", alt: "⌥", shift: "⇧" };
+  const parts = keys.split("-");
+  const key = parts.pop();
+  return parts.map((p) => names[p] ?? p).join("") + (key.length === 1 ? key.toUpperCase() : key);
+}
