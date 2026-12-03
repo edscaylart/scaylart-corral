@@ -21,7 +21,7 @@ A Herdr layout for running many coding agents across folders, accounts and machi
   - The + menu shows Terminal, the installed agents (1 to 5), New space and the worktree actions.
   - Panel buttons: Files, Changes, PRs and Issues, each with a count.
 - **Panels (400px).**
-  - Files: a tree with colour file and folder icons from Better Icons, fuzzy find (⌘P) and M/A marks.
+  - Files: Corral's restyle of [Better Files](https://github.com/munza/herdr-mods/tree/main/better-files). The focused folder as a tree with Better Icons' icons and git marks, a filter (⌘P) over every file, keyboard control (⌘⇧E), and files that open read-only in one shared centre tab: syntax colours, changed lines marked against the last commit, Markdown rendered, images shown. Right-click opens a file in your editor or Finder, copies its path, shows its diff, or sends it to an agent.
   - Changes: Corral's restyle of [Better Changes](https://github.com/munza/herdr-mods/tree/main/better-changes). Changes and Commits tabs, flat or tree lists grouped as Conflicts / Staged / Unstaged / Committed, stage and unstage per file or all, Commit or Amend, and "Ask agent to write it". Clicking a file opens its diff in one reusable centre tab, inline or side by side, syntax-coloured, with a Whole file toggle in the header.
   - PRs: Corral's restyle of [Branch PR](https://github.com/munza/herdr-mods/tree/main/branch-pr). The branch's PRs and the repo's, with search and filters. A PR shows checks, reviews and unresolved threads at a glance, then its comments, checks with failed output, files (diffs open in the Changes tab), reviewers and worktrees. "Fix with agent" and "Send N to agent" hand failures and threads to an agent, and Actions merges, closes or reopens, asking first.
   - Issues: "Linked to this branch" (issues the branch's PR closes), "In this terminal", filters, search, sorting, and an issue view with "Hand to Claude Code".
@@ -115,6 +115,7 @@ All keys are in the `layout:scaylart-corral` section, so they never change your 
 | ⌘T | new terminal |
 | ⌘N | new space |
 | ⌘P | find a file (opens the Files panel) |
+| ⌘⇧E | give the Files tree the keyboard |
 | ⌘⇧H | screenshot mode: made-up names for folders, spaces, agents, accounts and branches |
 | 1 to 5 | in the + menu, start that agent |
 | r | in the Dashboard, refresh |
@@ -127,8 +128,9 @@ Mods are trusted code. Corral:
 - in the PRs panel, only on a click: posts comments and replies, resolves threads, merges, closes or reopens a PR, requests reviews, fetches PR heads and creates git worktrees and branches, writes `branch.<name>.herdr-pr` to git config, and sends messages to agents;
 - runs `hc` to read the focused terminal (to find issue numbers and an agent's question) and to send text to an agent when you click "Send failure to agent" or "Ask agent to write it";
 - runs `ps` to match agents to accounts;
+- in the Files panel: lists folders with `sh`, finds editors with Spotlight, opens files in your editor, default app or Finder on a click, and downloads a Markdown file's web pictures with `curl` into `mods/corral-files/.cache/` (kept a day);
 - reads the Claude Code and Codex files named above;
-- writes only under `~/.config/herdr-app/data/corral/`.
+- writes only under `~/.config/herdr-app/data/corral/` and the Files viewer's picture cache, `mods/corral-files/.cache/`.
 
 ## Development
 
@@ -142,6 +144,7 @@ tools/reload.sh                # load edited mods into a running Herdr
 
 - [Better Changes](https://github.com/munza/herdr-mods) by Tawsif Aqib (Apache-2.0): the Changes panel and diff tab, restyled.
 - [Branch PR](https://github.com/munza/herdr-mods/tree/main/branch-pr) by Tawsif Aqib (Apache-2.0): the PRs panel, its Go helper and tests, restyled.
+- [Better Files](https://github.com/munza/herdr-mods/tree/main/better-files) by Tawsif Aqib (Apache-2.0): the Files panel and file viewer, restyled.
 - [Better Icons](https://github.com/munza/herdr-mods/tree/main/better-icons) by Tawsif Aqib (Apache-2.0), bundled unchanged: file and folder icons in Files, Changes and ⌘K, from the [Material Icon Theme](https://github.com/material-extensions/vscode-material-icon-theme) (MIT).
 - [herdr-issues](https://github.com/jankeesvw/herdr-issues) by Jankees van Woezik (MIT): the Issues panel's cache, sync, terminal mentions and gh actions.
 - [herdr-agent-usage](https://github.com/senna-lang/herdr-agent-usage) by senna (MIT): the quota model (bands, run-out projection), ported to JavaScript.

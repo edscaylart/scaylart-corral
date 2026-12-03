@@ -6,6 +6,7 @@
     "cmd-t": "tab.new",
     "cmd-n": "space.new",
     "cmd-p": "corral-tabs.find-file",
+    "cmd-shift-e": "corral-files.focus",
     "cmd-shift-h": "corral-top.hide-names"
   },
   "mod:corral-new": {

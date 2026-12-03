@@ -33,7 +33,7 @@ export default class Header extends View {
       .when(pane?.focused, (el) => el.border_l(2).border_color(c.accent))
       .on_click(() => p.pane && run("pane.focus", { pane: p.pane }))
       .child(v_flex().flex_1().min_w(0).gap(2)
-        .child(eyebrow(head ? ["Changes", hidden() ? "" : head.detail].filter(Boolean).join(" / ") : [folderName, spaceName].filter(Boolean).join(" / ") || "Terminal"))
+        .child(eyebrow(head ? [pane?.mod === "corral-files" ? "Files" : "Changes", hidden() ? "" : head.detail].filter(Boolean).join(" / ") : [folderName, spaceName].filter(Boolean).join(" / ") || "Terminal"))
         .child(heading(title, 16)))
       .when(Boolean(status), (el) => el.child(statusChip(status, since ? ago(Date.now() - since) : "")))
       .when(Boolean(head), (el) => el

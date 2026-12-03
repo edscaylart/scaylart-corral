@@ -6,3 +6,4 @@ gpui-kit.d.ts
 herdr.d.ts
 jsconfig.json
 mods/corral-prs/bin/
+mods/corral-files/.cache/

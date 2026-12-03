@@ -40,6 +40,19 @@ Branch PR 2.6.0 (https://github.com/munza/herdr-mods/tree/main/branch-pr, commit
     tests/prs-settings.test.cjs modified: paths and names; Corral's ui.js stood in; group
                                 labels matched case-insensitively
 
+Better Files 1.7.0 (https://github.com/munza/herdr-mods/tree/main/better-files, commit 35425e6).
+Its NOTICE reads:
+    Better Files adapts behavior and code from Herdr Desktop's shipped Files mod.
+  - mods/corral-files/**        modified: renamed from better-files (paths, settings name, shared
+                                keys, Better Changes became corral-changes); views/ui.js restyled with
+                                Corral's tokens through a theme()-shaped palette the views read;
+                                radii, spacing and fonts changed; spinners removed; a FILES eyebrow;
+                                corral-header counted as a header that shows the file; ⌘P and ⌘K
+                                glue in main.js; mod.json title
+  - tests/files.test.cjs,
+    tests/files-shell.test.cjs  modified: paths and names; Corral's ui.js stood in; the key read
+                                from Corral's keys.json section; titles matched case-insensitively
+
 Better Icons 1.0.0 (https://github.com/munza/herdr-mods/tree/main/better-icons, commit 35425e6),
 Copyright 2026 Tawsif Aqib. Its NOTICE reads:
     Better Icons bundles icons from the Material Icon Theme for VS Code, version
@@ -48,13 +61,12 @@ Copyright 2026 Tawsif Aqib. Its NOTICE reads:
     licence text ships beside them as LICENSE-material-icon-theme.txt.
   - mods/better-icons/**                    copied unchanged (icons under MIT, text in
                                             mods/better-icons/LICENSE-material-icon-theme.txt)
-  - mods/corral-files/file-icons.js,
+  - mods/corral-files/files/file-icons.js,
     mods/corral-search/file-icons.js        copied unchanged (file-icons.js)
 
 Herdr app shipped mods, Copyright Herdr (https://github.com/herdrdev/herdr-app):
   - mods/corral-tabs/main.js     modified from `tabs` (tab labels, per-space panel memory)
   - mods/corral-new/main.js      modified from `new-menu` (knownAgents cache and rows)
-  - mods/corral-files/main.js    modified from `files` (folder listing and preview)
 
 MIT License (texts: LICENSES/MIT-herdr-issues.txt, LICENSES/MIT-herdr-agent-usage.txt)
 -----------

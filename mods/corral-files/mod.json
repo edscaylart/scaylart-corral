@@ -1,1 +1,6 @@
-{ "place": "none", "title": "Corral files" }
+{
+  "$schema": "./mod.schema.json",
+  "version": "1.7.0",
+  "place": "none",
+  "title": "Corral files"
+}

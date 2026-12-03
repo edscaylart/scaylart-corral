@@ -79,7 +79,12 @@ The two theme files keep every text color at 4.5:1 or more. Light amber (3.4:1) 
   - Then New space (⌘N), New worktree…, Open worktree….
   - Digits start that agent.
 - **Panels.** One at a time. Clicking the open one closes it. Each space remembers its panel. All panels follow the focused terminal's repository.
-  - **Files**: lazy tree with Better Icons' 14px colour icons (drawn with `image()`; an open folder shows its open icon; plain Lucide file and folder without the mod), ⌘P focuses the find field, Enter or a click previews read-only, M (accent) / A (success) / D (danger) marks, and a square on folders with changes.
+  - **Files**: Corral's fork of [Better Files](https://github.com/munza/herdr-mods/tree/main/better-files) 1.7.0 in `mods/corral-files`.
+    - A "FILES" eyebrow with the folder in a badge, Open folder and Refresh; a filter (⌘P focuses it through shared `corral.files.find`) with dotfiles and Collapse all; the tree with Better Icons' icons, git letters (A success, M amber, D/U danger) and an amber square on folders with changes. ⌘⇧E (`corral-files.focus`) gives the tree the keyboard.
+    - A click opens the file read-only in one shared centre tab (double-click keeps it): syntax colours, lines changed since the last commit tinted, Markdown rendered with Preview / Code, images shown. Its pane head (file, folder, Preview) goes to corral-header, under a "FILES" eyebrow.
+    - Right-click: Open, Open in new tab, Open in an editor, default app, Show in Finder, Show diff (Corral's Changes tab), copy paths, Send to an agent.
+    - ⌘K opens a file here through shared `corral.files.open` `{ path, at }`.
+    - Restyled like the PRs panel: `views/ui.js` builds a `theme()` from Corral's tokens; 0 radius on the panel, rows, menus and cards, 2px on controls; spacing in steps of 4; mono letters and counts; inputs on raised with a line-strong border; no spinners.
   - **Changes**: Better Changes 2.7.0 by Tawsif Aqib (its own RECIPE.md, github.com/munza/herdr-mods) restyled with Corral's tokens, renamed `corral-changes`:
     - A 44px header with Changes and Commits tabs (28px, 2px corners, mono count badges), refresh and a ⋮ menu (Flat or Tree, Inline or Side by side).
     - Groups Conflicts / Staged / Unstaged / Committed, with headings as eyebrows (danger for Conflicts), and Stage all / Unstage all.

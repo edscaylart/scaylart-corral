@@ -14,7 +14,7 @@ import { fileIcon, isLight } from "../file-icons.js";
 export function theme() {
   const c = tk();
   return {
-    background: c.surface, foreground: c.ink, muted: c.muted, dim: c.muted, border: c.line, input: c.strong,
+    background: c.surface, foreground: c.ink, muted: c.muted, dim: c.muted, border: c.line, input: c.raised, strong: c.strong,
     raised: c.raised, hover: c.raised, selected: c.raised, popover: c.raised, accent: c.accent, canvas: c.sunken,
     solid: c.brand, solid_hover: c.brandHover, solid_foreground: c.onBrand,
     ansi1: c.danger, ansi2: c.success, ansi3: c.amber, ansi5: c.accent, done: c.success, working: c.tide, blocked: c.accent,
@@ -220,7 +220,7 @@ export function Button({ id, icon, label, onClick, primary = false, disabled = f
     .font_semibold()
     .text_size(TEXT.body)
     .border_1()
-    .border_color(solid ? t.solid : t.input)
+    .border_color(solid ? t.solid : t.strong)
     .bg(solid ? t.solid : t.background)
     .text_color(solid ? t.solid_foreground : disabled ? t.dim : t.foreground)
     .accessibility_label(label)
@@ -470,7 +470,7 @@ export function TextField({ id, state, height = 32 }) {
     .px(8)
     .rounded(2)
     .border_1()
-    .border_color(t.border)
+    .border_color(t.strong)
     .bg(t.input)
     .text_size(TEXT.small)
     .text_color(t.foreground);
@@ -486,7 +486,7 @@ export function TextBox({ id, state, label, height = 96 }) {
     .py(8)
     .rounded(2)
     .border_1()
-    .border_color(t.border)
+    .border_color(t.strong)
     .bg(t.input)
     .text_size(TEXT.small)
     .text_color(t.foreground)

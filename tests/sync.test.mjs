@@ -19,7 +19,9 @@ test("shared copies match shared/", () => {
 test("every file-icons.js copy matches Better Icons' own", () => {
   const own = readFileSync(new URL("mods/better-icons/file-icons.js", root), "utf8");
   for (const d of readdirSync(new URL("mods/", root)).filter((n) => n.startsWith("corral-"))) {
-    const p = new URL(`mods/${d}/file-icons.js`, root);
-    if (existsSync(p)) assert.equal(readFileSync(p, "utf8"), own, `mods/${d}/file-icons.js differs from Better Icons'`);
+    for (const f of ["file-icons.js", "files/file-icons.js"]) {
+      const p = new URL(`mods/${d}/${f}`, root);
+      if (existsSync(p)) assert.equal(readFileSync(p, "utf8"), own, `mods/${d}/${f} differs from Better Icons'`);
+    }
   }
 });

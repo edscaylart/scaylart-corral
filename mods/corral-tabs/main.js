@@ -132,7 +132,7 @@ export default class Tabs extends View {
         .on_mouse_down("left", (e, cx) => { cx.stop_propagation(); if (e.click_count === 2) run("tab.rename", { id: t.id }); })
         .on_click(() => run("tab.select", { id: t.id }))
         .on_mouse_down("right", (_e, cx) => { cx.stop_propagation(); openOverlay({ mod: "menu", kind: "popup", width: 200, props: { tab: "tab", target: { id: t.id, space: space.id } } }); })
-        .child(programIcon(prog, 14, t.active ? c.ink : c.muted))
+        .child(lead?.mod && shared("mod-icons")?.[lead.mod] ? svg(shared("mod-icons")[lead.mod]).size(14).flex_none().text_color(t.active ? c.ink : c.muted) : programIcon(prog, 14, t.active ? c.ink : c.muted))
         .child(div().max_w(200).truncate().font_family(FONT.body).font_semibold().text_size(13).child(t.zoomed ? `${name} (zoomed)` : name))
         .when(Boolean(worked), (el) => el.child(div().font_family(FONT.mono).font_medium().text_size(11).text_color(c.muted).child(worked)))
         .when(Boolean(t.status), (el) => el.child(mark(t.status, 10)))
