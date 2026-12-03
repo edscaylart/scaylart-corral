@@ -7,6 +7,7 @@
 //   3. SPACES: one container per space. Closed: chevron, name, agent count, and a status strip
 //      with a segment per agent. Open: the agents, status marker first, and their hc subagents.
 //      The focused agent's space opens by itself; open/closed and the tab are remembered.
+//      An agent row: status marker (a working agent's arc turns), the agent's icon, name.
 //   4. Add machine over SSH, Settings.
 // Clicking a subagent opens its terminal in a window over the tab (corral-sub draws its bar);
 // the parent's tab stays active.
@@ -16,7 +17,7 @@ import { v_flex, h_flex, InputState, Input } from "gpui-base";
 import { spaces, machines, agents, terminals, panes, run, openOverlay, closeOverlay, shared, props, nextCommand, appHome, readTextFile, writeTextFile, setAgentOrder } from "herdr";
 import * as model from "./model.js";
 import * as alias from "./alias.js";
-import { tk, FONT, icon, WORD, eyebrow, iconButton, hidden, primary, secondary, accountName, allAgents, openSub, goToAgent } from "./ui.js";
+import { tk, FONT, icon, mark, programIcon, WORD, eyebrow, iconButton, hidden, primary, secondary, accountName, allAgents, openSub, goToAgent } from "./ui.js";
 import { folderColor, summary, subSummary, ago } from "./logic.js";
 
 const MOD = "corral-sidebar";
@@ -167,14 +168,9 @@ export default class Sidebar extends View {
     if (this.tab !== "all" && this.tab !== folder?.id) this.pickTab(folder?.id ?? "all");
   }
 
-  // The status marker: a shape and a color, still (no spinner here).
+  // The status marker: Corral's mark (a working agent's tide arc turns, as in the tab bar).
   marker(status, size = 10) {
-    const c = tk();
-    const base = div().size(size).flex_none();
-    if (status === "blocked") return base.bg(c.brand);
-    if (status === "working") return base.rounded(size).border(2).border_color(c.tide);
-    if (status === "done") return base.rounded(size).bg(c.success);
-    return base.rounded(size).border(1.5).border_color(c.strong);
+    return mark(status, size);
   }
 
   tabRow(m, all, byId, config) {
@@ -283,6 +279,7 @@ export default class Sidebar extends View {
       .accessibility_label(`${this.name(a)}, ${line}`)
       .on_click(go).on_key_down((e) => { if (e.key === "enter") go(); })
       .child(this.marker(a.status, 10))
+      .child(programIcon(a.program, 16))
       .child(v_flex().flex_1().min_w(0)
         .child(div().truncate().font_family(FONT.body).font_semibold().text_size(14).text_color(a.status === "idle" || !a.status ? c.muted : c.ink).child(this.name(a)))
         .child(div().truncate().font_family(FONT.body).text_size(12).text_color(c.muted).child(line)))
