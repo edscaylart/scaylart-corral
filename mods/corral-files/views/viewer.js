@@ -28,20 +28,22 @@ import { TEXT, FileIcon, IconButton, Markdown, Message, MenuButton, TextButton, 
 // Corral: status and diff read the index, which can run a repository's core.fsmonitor command;
 // these turn that, hooks, external diff and diff drivers off (as Corral's SAFE_GIT does).
 // Corral: a Markdown file is anyone's text, so its pictures load only from public web hosts: not
-// this computer, the local network or link-local addresses, named or as numbers.
-// shortcut: checks the written host only, not what DNS answers; resolve first if that matters.
+// this computer, the local network or link-local addresses. Strict on purpose, so curl can't read
+// the host differently: plain a-z 0-9 . - names, dotted IPv4 without leading zeros, no IPv6
+// literals, no userinfo; curl follows no redirects (files/shell/*.js).
+// shortcut: checks the written host only, not what DNS answers; resolve and pin with --resolve if that matters.
 export function publicWebUrl(url) {
-  const host = /^https?:\/\/(?:[^@/?#]*@)?(\[[^\]]*\]|[^:/?#]*)/i.exec(String(url))?.[1]?.toLowerCase().replace(/\.$/, "");
-  if (!host) return false;
-  if (/^\[/.test(host)) return !/^\[(::1?|::ffff:.*|f[cd].*|fe[89ab].*)\]$/.test(host);
+  const m = /^https?:\/\/([^/?#]*)(?:[/?#]|$)/i.exec(String(url));
+  if (!m || m[1].includes("@")) return false;
+  const host = m[1].replace(/:\d{1,5}$/, "").toLowerCase();
+  if (!/^[a-z0-9.-]+$/.test(host) || host.endsWith(".") || host.includes("..")) return false;
   if (host === "localhost" || /\.(localhost|local|internal|lan|home\.arpa)$/.test(host)) return false;
-  if (!host.includes(".") || /^[0-9.]+$|^0x/.test(host)) {
-    const m = /^(\d+)\.(\d+)\.(\d+)\.(\d+)$/.exec(host);
-    if (!m) return false; // a bare name or an IP written as one number or in hex
-    const [a, b] = [Number(m[1]), Number(m[2])];
-    return !(a === 0 || a === 10 || a === 127 || a >= 224 || (a === 100 && b >= 64 && b < 128) || (a === 169 && b === 254) || (a === 172 && b >= 16 && b < 32) || (a === 192 && b === 168));
-  }
-  return true;
+  if (!host.includes(".")) return false; // a bare name, or an IP written as one number
+  if (!/^[0-9.]+$/.test(host)) return !/^0x/.test(host) && !host.split(".").some((p) => /^0x/.test(p));
+  const parts = host.split(".");
+  if (parts.length !== 4 || parts.some((p) => !/^(0|[1-9]\d{0,2})$/.test(p) || Number(p) > 255)) return false;
+  const [a, b] = parts.map(Number);
+  return !(a === 0 || a === 10 || a === 127 || a >= 224 || (a === 100 && b >= 64 && b < 128) || (a === 169 && b === 254) || (a === 172 && b >= 16 && b < 32) || (a === 192 && b === 168));
 }
 
 const VIEWER_GIT = ["--no-optional-locks", "-c", "core.fsmonitor=false", "-c", "core.untrackedCache=false", "-c", "core.hooksPath=/dev/null", "-c", "diff.external="];

@@ -122,7 +122,7 @@ try {
   $dir=Split-Path -Parent $base; New-Item -ItemType Directory -Force -Path $dir -ErrorAction Stop | Out-Null
   $part="$base.part"
   try {
-    $type=& curl.exe -fsSL --max-time 20 --max-filesize 5000000 --proto '=http,https' --proto-redir '=http,https' -o $part -w '%{content_type}' -- $url
+    $type=& curl.exe -fsS --max-time 20 --max-filesize 5000000 --proto '=http,https' -o $part -w '%{content_type}' -- $url
     if ($LASTEXITCODE -ne 0) { exit 1 }
     $ext=if ($type -match 'svg') {'svg'} elseif ($type -match 'png') {'png'} elseif ($type -match 'jpe?g') {'jpg'} elseif ($type -match 'gif') {'gif'} elseif ($type -match 'webp') {'webp'} else { exit 1 }
     $copy="$base.$ext"; Move-Item -LiteralPath $part -Destination $copy -Force -ErrorAction Stop

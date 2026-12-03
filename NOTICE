@@ -50,7 +50,8 @@ Its NOTICE reads:
                                 corral-header counted as a header that shows the file; ⌘P and ⌘K
                                 glue in main.js; mod.json title; the viewer's git status and diff
                                 run with fsmonitor, hooks, external diff and filters off; web pictures only
-                                from public hosts, and curl limited to http(s) (files/shell/posix.js)
+                                from public hosts (strict host check), and curl limited to http(s)
+                                with no redirects (files/shell/posix.js, windows.js)
   - tests/files.test.cjs,
     tests/files-shell.test.cjs  modified: paths and names; Corral's ui.js stood in; the key read
                                 from Corral's keys.json section; titles matched case-insensitively

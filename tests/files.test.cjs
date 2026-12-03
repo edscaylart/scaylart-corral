@@ -2663,8 +2663,8 @@ test('with no tab shown, the tree takes a terminal in the space, not a pane from
 
 test('Corral: Markdown pictures load only from public web hosts', async () => {
   const { context: m } = await ready();
-  for (const u of ['https://img.shields.io/badge/x.svg', 'http://example.com/a.png', 'https://1.1.1.1/a.png', 'https://[2606:4700::1111]/a.png'])
+  for (const u of ['https://img.shields.io/badge/x.svg', 'http://example.com/a.png', 'https://example.com:8443/a.png', 'https://8.8.4.4/a.png'])
     assert.equal(m.publicWebUrl(u), true, u);
-  for (const u of ['http://localhost:8080/a', 'http://127.0.0.1/a', 'http://10.0.0.5/a', 'http://192.168.1.1/a', 'http://172.20.0.1/a', 'http://169.254.169.254/latest', 'http://[::1]/a', 'http://[fd00::1]/a', 'http://2130706433/a', 'http://0x7f000001/a', 'http://router/a', 'http://nas.local/a', 'http://app.localhost/a', 'file:///etc/passwd', 'ftp://example.com/a', 'http://0.0.0.0/a'])
+  for (const u of ['http://localhost:8080/a', 'http://127.0.0.1/a', 'http://10.0.0.5/a', 'http://192.168.1.1/a', 'http://172.20.0.1/a', 'http://169.254.169.254/latest', 'http://[::1]/a', 'http://[fd00::1]/a', 'http://2130706433/a', 'http://0x7f000001/a', 'http://router/a', 'http://nas.local/a', 'http://app.localhost/a', 'file:///etc/passwd', 'ftp://example.com/a', 'http://0.0.0.0/a', 'http://0177.0.0.1/a', 'http://127.1/a', 'http://[0:0:0:0:0:0:0:1]/a', 'http://[::ffff:7f00:1]/a', 'http://[2606:4700::1111]/a', 'http://%31%32%37.0.0.1/a', 'http://user@example.com/a', 'http://example.com@127.0.0.1/a', 'http://127.0.0.1./a', 'http://0x7f.0.0.1/a', 'http://256.1.1.1/a', 'http://exa mple.com/a', 'http://ex%61mple.com/a'])
     assert.equal(m.publicWebUrl(u), false, u);
 });
