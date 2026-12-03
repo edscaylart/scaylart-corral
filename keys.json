@@ -2,6 +2,7 @@
   "layout:scaylart-corral": {
     "cmd-k": "corral-top.search",
     "cmd-j": "corral-top.next-waiting",
+    "cmd-shift-j": "corral-top.next-done",
     "cmd-t": "tab.new",
     "cmd-n": "space.new",
     "cmd-p": "corral-tabs.find-file",

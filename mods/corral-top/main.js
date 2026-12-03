@@ -1,5 +1,6 @@
 // Corral's top bar: the herdr mark, the Spaces / Dashboard switch, the jump field (⌘K) and
-// the "N need you" button (⌘J) that goes to the next agent waiting on the person.
+// the "N need you" button (⌘J) that goes to the next agent waiting on the person, and the
+// "N done" button (⌘⇧J) that goes to the next agent that finished.
 // It also carries Corral's fonts (fonts/) and icons (icons/) for every Corral mod.
 
 import { View, div } from "gpui-kit";
@@ -21,8 +22,13 @@ export function waiting(list) {
   return list.filter((a) => a.status === "blocked").sort((a, b) => a.seq - b.seq);
 }
 
-export function nextWaiting(list, current) {
-  const w = waiting(list);
+// The agents that finished and haven't been looked at, oldest first.
+export function finished(list) {
+  return list.filter((a) => a.status === "done").sort((a, b) => a.seq - b.seq);
+}
+
+export function nextWaiting(list, current, pick = waiting) {
+  const w = pick(list);
   if (!w.length) return null;
   const at = w.findIndex((a) => a.address === current);
   return w[(at + 1) % w.length];
@@ -35,6 +41,7 @@ export default class Top extends View {
       for (;;) {
         const c = await nextCommand();
         if (c === "next-waiting") this.jump();
+        else if (c === "next-done") this.jump(finished);
         else if (c === "search") this.search();
         else if (c === "dashboard" || c === "spaces") this.view(c);
         else if (c === "hide-names") setShared("names.hidden", shared("names.hidden") !== true);
@@ -43,9 +50,9 @@ export default class Top extends View {
     });
   }
 
-  jump() {
+  jump(pick = waiting) {
     const list = agents();
-    const next = nextWaiting(list, list.find((a) => a.focused)?.address);
+    const next = nextWaiting(list, list.find((a) => a.focused)?.address, pick);
     if (!next) return;
     this.view("spaces");
     run("agent.focus", { terminal: next.address });
@@ -64,6 +71,7 @@ export default class Top extends View {
     const root = layout();
     const shown = find(root, "view")?.active ?? "spaces";
     const need = waiting(agents()).length;
+    const done = finished(agents()).length;
     const badge = need ? String(need) : null;
     if (badge !== this.badge) { this.badge = badge; setBadge(badge); }
     const w = window();
@@ -97,6 +105,7 @@ export default class Top extends View {
       .child(div().flex_1())
       .child(field)
       .child(div().flex_1())
-      .child(primary("need-you", [`${need} need you`, div().font_family(FONT.mono).font_medium().text_size(11).child("⌘J")], () => this.jump(), { disabled: need === 0 }));
+      .child(primary("need-you", [`${need} need you`, div().font_family(FONT.mono).font_medium().text_size(11).child("⌘J")], () => this.jump(), { disabled: need === 0 }))
+      .child(primary("done", [`${done} done`, div().font_family(FONT.mono).font_medium().text_size(11).child("⌘⇧J")], () => this.jump(finished), { disabled: done === 0, tone: "success" }));
   }
 }

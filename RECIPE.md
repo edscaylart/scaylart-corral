@@ -14,6 +14,7 @@ Top to bottom, at zoom 1. Dark theme values first, light second.
   - A segmented Spaces / Dashboard switch. Each segment is 28px high with 2px corners. The selected one has a `#1E1A16` / `#FFFFFF` fill and a line border.
   - Centered: a 360×30 field with a search icon, "Jump to agent, space, file or PR" and "⌘K".
   - Right: a primary button "N need you ⌘J". Brand fill `#D9693A`, text `#14110E` / `#1A1612`, never white. It is disabled at 0.
+  - Next to it, "N done ⌘⇧J": success fill (`#5BD69A` / `#17724F`) with surface text (`#14110E` / `#FBF8F4`, 4.5:1 in both themes). It goes to the next agent that finished, oldest first, and is disabled at 0.
 - **Body row**, 1px dividers.
   - **Sidebar, 288px** (`corral-sidebar`). Top to bottom:
     - **Waiting on you**, 12px inset. With waiters: a brand block 84px high with an eyebrow "WAITING ON YOU", "N agents" in Bricolage 600 20px, and "longest 12m" in JetBrains Mono 11px. The count is repeated behind at 128px, 0.14 opacity, clipped by the block. With none: a raised card that says "Nothing is waiting on you".

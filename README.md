@@ -8,7 +8,7 @@ A Herdr layout for running many coding agents across folders, accounts and machi
 
 ## What's in it
 
-- **Top bar.** The herdr mark, a Spaces / Dashboard switch, "Jump to agent, space, file or PR" (⌘K) and an "N need you" button (⌘J) that goes to the next agent waiting on you.
+- **Top bar.** The herdr mark, a Spaces / Dashboard switch, "Jump to agent, space, file or PR" (⌘K) an "N need you" button (⌘J) that goes to the next agent waiting on you, and an "N done" button (⌘⇧J, success green) that goes to the next agent that finished.
 - **Sidebar (288px).**
   - A "Waiting on you" block with the count and the longest wait.
   - Collapsible folders with color squares. A folded folder shows a summary such as "1 need you · 2 working".
@@ -109,6 +109,7 @@ All keys are in the `layout:scaylart-corral` section, so they never change your 
 |---|---|
 | ⌘K | jump to agent, space, file or PR |
 | ⌘J | next agent that needs you |
+| ⌘⇧J | next agent that is done |
 | ⌘T | new terminal |
 | ⌘N | new space |
 | ⌘P | find a file (opens the Files panel) |

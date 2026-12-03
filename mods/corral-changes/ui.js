@@ -78,10 +78,11 @@ const stop = (_e, cx) => cx.stop_propagation();
 export function primary(id, label, onClick, opts = {}) {
   const c = tk();
   const off = opts.disabled;
+  const ok = opts.tone === "success"; // success fill takes surface text: 4.5:1 in both themes, on-brand fails in light
   return h_flex().id(id).h(opts.h ?? 28).px(12).gap(8).items_center().flex_none().rounded(2)
-    .bg(off ? c.line : c.brand).text_color(off ? c.muted : c.onBrand)
+    .bg(off ? c.line : ok ? c.success : c.brand).text_color(off ? c.muted : ok ? c.surface : c.onBrand)
     .font_family(FONT.body).font_semibold().text_size(opts.size ?? 13)
-    .when(!off, (el) => el.hover((s) => s.bg(c.brandHover)).on_click((e, cx) => { cx.stop_propagation(); onClick(e, cx); }))
+    .when(!off, (el) => el.hover((s) => ok ? s.opacity(0.88) : s.bg(c.brandHover)).on_click((e, cx) => { cx.stop_propagation(); onClick(e, cx); }))
     .on_mouse_down("left", stop)
     .children(Array.isArray(label) ? label : [label]);
 }
