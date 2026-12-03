@@ -2,7 +2,7 @@
 // A mod imports only from its own folder, so tools/sync.sh copies this file into each
 // mods/corral-*/ folder. Edit shared/ui.js, never the copies (tests/sync.test.mjs checks).
 
-import { div, svg } from "gpui-kit";
+import { div, svg, image } from "gpui-kit";
 import { h_flex } from "gpui-base";
 import { settings, shared } from "herdr";
 export { ago } from "./logic.js";
@@ -44,9 +44,15 @@ export function mark(status, size = 10) {
   const c = tk();
   const base = div().size(size).flex_none();
   if (status === "blocked") return base.bg(c.brand);
-  if (status === "working") return base.rounded(size).border(2).border_color(c.tide);
+  // Working is the one moving mark: a tide arc that turns (Herdr's native spin, only while drawn).
+  if (status === "working") return icon("spinner", size, c.tide).spin(900);
   if (status === "done") return base.rounded(size).bg(c.success);
   return base.rounded(size).border(1.5).border_color(c.strong);
+}
+// An agent's own icon (Herdr's Program: svg drawn in a color when `tint`, else an image).
+export function programIcon(prog, size = 16, color) {
+  if (!prog?.icon) return icon(prog?.agent ? "bot" : "terminal", size, color ?? tk().muted);
+  return prog.tint ? svg(prog.icon).size(size).flex_none().text_color(color ?? tk().ink) : image(prog.icon).size(size).flex_none();
 }
 export function statusColor(status) {
   const c = tk();

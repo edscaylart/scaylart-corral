@@ -15,7 +15,7 @@ import { v_flex, h_flex, InputState, Input } from "gpui-base";
 import { spaces, machines, agents, terminals, panes, run, openOverlay, closeOverlay, shared, props, nextCommand, appHome, readTextFile, writeTextFile, setAgentOrder } from "herdr";
 import * as model from "./model.js";
 import * as alias from "./alias.js";
-import { tk, FONT, icon, mark, WORD, eyebrow, iconButton, hidden, primary, secondary, accountName } from "./ui.js";
+import { tk, FONT, icon, mark, programIcon, WORD, eyebrow, iconButton, hidden, primary, secondary, accountName } from "./ui.js";
 import { folderColor, summary, subSummary, ago, urgent, initials, tileColor } from "./logic.js";
 
 const MOD = "corral-sidebar";
@@ -200,11 +200,12 @@ export default class Sidebar extends View {
     return h_flex().id(`agent-${a.address}`).h(40).pl(12 + depth * 18).pr(12).gap(10).items_center().flex_none()
       .bg(a.focused ? c.raised : c.surface).hover((s) => s.bg(c.raised))
       .on_click(() => { run("layout.select", { stack: "view", child: "spaces" }); run("agent.focus", { terminal: a.address }); })
-      .child(mark(a.status, 10))
+      .child(programIcon(a.program, 16))
       .child(v_flex().flex_1().min_w(0)
         .child(div().truncate().font_family(FONT.body).text_size(13).text_color(c.ink).child(this.name(a)))
         .child(div().truncate().font_family(FONT.mono).font_medium().text_size(11).text_color(a.status === "blocked" ? c.accent : c.muted).child(line)))
-      .child(div().font_family(FONT.mono).font_medium().text_size(11).text_color(c.muted).child(this.since(a.address, tab?.changed_at)));
+      .child(div().font_family(FONT.mono).font_medium().text_size(11).text_color(c.muted).child(this.since(a.address, tab?.changed_at)))
+      .child(mark(a.status, 12));
   }
 
   subRows(a, subs, depth) {

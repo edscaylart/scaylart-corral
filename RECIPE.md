@@ -56,7 +56,7 @@ The two theme files keep every text color at 4.5:1 or more. Light amber (3.4:1) 
 
 - **Status shapes.**
   - blocked: brand square, "needs you".
-  - working: tide ring, "working".
+  - working: a turning tide arc (Herdr's native `spin`), "working".
   - done: success circle, "done".
   - idle: line-strong ring, "idle".
   - A space or tab takes its most urgent agent's status.
@@ -109,7 +109,7 @@ The two theme files keep every text color at 4.5:1 or more. Light amber (3.4:1) 
   - The 5h run-out rate is a least-squares slope over the last 20 minutes (at least 3 readings spanning 3 minutes). For 7d, the rate is used / max(12h, elapsed).
   - It warns only if the window empties before it resets.
 - **Screenshot mode.** ⌘⇧H toggles shared `names.hidden`. Folders, spaces, agents, branches, machines, PR and issue titles get made-up names. Accounts become "claude", "claude 2", "codex". Issue text and agent questions are hidden.
-- **Motion.** None loops. There are no spinners: a working agent is a static tide ring.
+- **Motion.** One loop only: a working agent's tide arc turns (`mark("working")`, Herdr's native `spin`, drawn only while visible). Everything else is still.
 
 ## Built from
 

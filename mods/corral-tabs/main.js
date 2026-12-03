@@ -8,7 +8,7 @@ import { View, div, svg, image } from "gpui-kit";
 import { h_flex, ScrollHandle } from "gpui-base";
 import { spaces, panes, run, openOverlay, shared, setShared, layout, nextCommand } from "herdr";
 import * as alias from "./alias.js";
-import { tk, FONT, icon, mark, hidden, ago } from "./ui.js";
+import { tk, FONT, icon, mark, programIcon, hidden, ago } from "./ui.js";
 
 const PANELS = [
   ["files", "Files", "files"],
@@ -132,9 +132,10 @@ export default class Tabs extends View {
         .on_mouse_down("left", (e, cx) => { cx.stop_propagation(); if (e.click_count === 2) run("tab.rename", { id: t.id }); })
         .on_click(() => run("tab.select", { id: t.id }))
         .on_mouse_down("right", (_e, cx) => { cx.stop_propagation(); openOverlay({ mod: "menu", kind: "popup", width: 200, props: { tab: "tab", target: { id: t.id, space: space.id } } }); })
-        .child(t.status ? mark(t.status, 8) : prog?.icon ? (prog.tint ? svg(prog.icon).size(14).text_color(c.muted) : image(prog.icon).size(14)) : icon("terminal", 14, c.muted))
+        .child(programIcon(prog, 14, t.active ? c.ink : c.muted))
         .child(div().max_w(200).truncate().font_family(FONT.body).font_semibold().text_size(13).child(t.zoomed ? `${name} (zoomed)` : name))
         .when(Boolean(worked), (el) => el.child(div().font_family(FONT.mono).font_medium().text_size(11).text_color(c.muted).child(worked)))
+        .when(Boolean(t.status), (el) => el.child(mark(t.status, 10)))
         .when(t.active, (el) => el.child(div().id(`close-${t.id}`).size(18).flex().items_center().justify_center().rounded(2)
           .text_color(c.muted).hover((s) => s.bg(c.surface).text_color(c.ink)).tooltip("Close tab")
           .on_mouse_down("left", stop).on_click((_e, cx) => { cx.stop_propagation(); this.close(space, t); })

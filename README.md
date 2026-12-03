@@ -13,7 +13,7 @@ A Herdr layout for running many coding agents across folders, accounts and machi
   - A "Waiting on you" block with the count and the longest wait.
   - Collapsible folders with color squares. A folded folder shows a summary such as "1 need you · 2 working".
   - Spaces with their machine.
-  - Agents with their status and account, for example "needs you · claude work".
+  - Agents with their own icon, status and account, for example "needs you · claude work". A working agent shows a turning tide arc.
   - `hc` subagents in a foldable row under their parent. Clicking one opens its terminal over the tab, and the parent's tab stays active.
 - **Tab bar.**
   - Each tab shows its status, its name, and how long its agent has worked.
