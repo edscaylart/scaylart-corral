@@ -9,11 +9,10 @@ A Herdr layout for running many coding agents across folders, accounts and machi
 ## What's in it
 
 - **Top bar.** The herdr mark, a Spaces / Dashboard switch, "Jump to agent, space, file or PR" (⌘K) an "N need you" button (⌘J) that goes to the next agent waiting on you, and an "N done" button (⌘⇧J, success green) that goes to the next agent that finished.
-- **Sidebar (288px).**
-  - A "Waiting on you" block with the count and the longest wait.
-  - Collapsible folders with color squares. A folded folder shows a summary such as "1 need you · 2 working".
-  - Spaces with their machine.
-  - Agents with their own icon, status and account, for example "needs you · claude work". A working agent shows a turning tide arc.
+- **Sidebar (288px), attention first, then spaces.**
+  - Folder tabs (one per folder, then All), underlined in the folder's color. An inactive tab shows a brand square when an agent there needs you, or a tide ring when one works. The tab is remembered, and follows you when you jump to an agent in another folder.
+  - "Needs a look": agents and `hc` subagents that need you, then agents that finished while you weren't looking, newest first. Opening one clears it.
+  - Spaces: closed, a space shows its agent count and a status strip with a segment per agent; open, its agents with the status marker first and "idle · claude ae" under the name. The focused agent's space opens by itself. Hover a space for its + and machine.
   - `hc` subagents in a foldable row under their parent. Clicking one opens its terminal over the tab, and the parent's tab stays active. A subagent that needs you counts everywhere a pane agent does (the top bar, ⌘J, the badge, the status bar, the Dashboard), and posts a notification.
 - **Tab bar.**
   - Each tab shows its status, its name, and how long its agent has worked.
