@@ -24,7 +24,7 @@ A Herdr layout for running many coding agents across folders, accounts and machi
   - Files: a tree with colour file and folder icons from Better Icons, fuzzy find (⌘P) and M/A marks.
   - Changes: Corral's restyle of [Better Changes](https://github.com/munza/herdr-mods/tree/main/better-changes). Changes and Commits tabs, flat or tree lists grouped as Conflicts / Staged / Unstaged / Committed, stage and unstage per file or all, Commit or Amend, and "Ask agent to write it". Clicking a file opens its diff in one reusable centre tab, inline or side by side, syntax-coloured, with a Whole file toggle in the header.
   - PRs: the current branch's PR first, with its checks, "Send failure to agent" and "Open on GitHub".
-  - Issues: "In this terminal", filters, search, sorting, and an issue view with "Hand to Claude Code".
+  - Issues: "Linked to this branch" (issues the branch's PR closes), "In this terminal", filters, search, sorting, and an issue view with "Hand to Claude Code".
 - **Dashboard.**
   - Six tiles, each with a mini chart.
   - Needs you first, and Working.
@@ -144,6 +144,7 @@ tools/reload.sh                # load edited mods into a running Herdr
 - [herdr-agent-usage](https://github.com/senna-lang/herdr-agent-usage) by senna (MIT): the quota model (bands, run-out projection), ported to JavaScript.
 - [herdr-powertools](https://github.com/stefanoginella/herdr-powertools) by Stefano Ginella (Apache-2.0): the folder model and the screenshot-mode name aliases, copied unchanged.
 - [Herdr](https://herdr.dev) shipped mods (Apache-2.0): the tab bar, + menu and Files panel start from them.
+- [Branch Issue](https://github.com/munza/herdr-mods/tree/main/branch-issue) by Tawsif Aqib: the idea of listing the issues linked to the checkout's branch. No code was copied.
 - [dg-workbench](https://github.com/dobraga/herdr-mods) by dobraga and [Hyper View](https://github.com/MarcelSeremak/Hyper-View-Herdr) by Marcel S: structure and Dashboard ideas. No code was copied.
 - Bricolage Grotesque and Instrument Sans (SIL OFL 1.1), Lucide icons (ISC).
 

@@ -162,3 +162,16 @@ test("initials: the first letter or digit", () => {
   assert.equal(initials(""), "?");
   assert.equal(tileColor("caixa-dois"), tileColor("caixa-dois"));
 });
+
+test("linkedIssues: the branch's PR closes, same repository only", async () => {
+  const { linkedIssues } = await import("../shared/logic.js");
+  const prs = { slug: "Me/App", open: [
+    { branch: "fix-login", closes: [{ number: 3, repo: "me/app" }, { number: 4, repo: "other/lib" }] },
+    { branch: "other", closes: [{ number: 5, repo: "me/app" }] },
+  ] };
+  const issues = [3, 4, 5].map((number) => ({ number }));
+  assert.deepEqual(linkedIssues(prs, "fix-login", issues), [{ number: 3 }]);
+  assert.deepEqual(linkedIssues(prs, "main", issues), []);
+  assert.deepEqual(linkedIssues(prs, null, issues), []);
+  assert.deepEqual(linkedIssues(null, "fix-login", issues), []);
+});

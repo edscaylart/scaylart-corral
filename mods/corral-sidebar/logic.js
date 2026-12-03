@@ -513,3 +513,11 @@ export function tileColor(name) {
   const keys = Object.keys(TILE);
   return TILE[keys[h % keys.length]];
 }
+
+// The issues the branch's open PR closes, from the panel's cache (an issue not cached yet waits for the next sync).
+export function linkedIssues(prs, branch, issues) {
+  const pr = branch ? prs?.open?.find((p) => p.branch === branch) : null;
+  const slug = prs?.slug?.toLowerCase();
+  const numbers = new Set((pr?.closes ?? []).filter((r) => r.repo.toLowerCase() === slug).map((r) => r.number));
+  return issues.filter((i) => numbers.has(i.number));
+}

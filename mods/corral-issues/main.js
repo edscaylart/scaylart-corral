@@ -1,4 +1,6 @@
 // Issues panel for the focused terminal's GitHub repository (gh).
+//   - "Linked to this branch": the issues the branch's open PR closes (an idea from Branch Issue,
+//     https://github.com/munza/herdr-mods/tree/main/branch-issue; no code copied).
 //   - "In this terminal": the #numbers the focused terminal mentions (its last 300 lines).
 //   - Open / Closed / Assigned to me, a search field and a sort menu.
 //   - Each issue: state (shape and word), title, labels (bug in danger), number, age, comments,
@@ -13,7 +15,7 @@ import { v_flex, h_flex, InputState, Input, TextareaState, Textarea, TextView } 
 import { exec, hc, shared, setShared, focused, spaces, run, layout, openOverlay, closeOverlay, props, appHome, notify, checking } from "herdr";
 import * as fs from "fs/promises";
 import { tk, FONT, icon, eyebrow, mono, primary, secondary, iconButton, tag, hidden, ago } from "./ui.js";
-import { mentions, oneLine, safeMarkdown } from "./logic.js";
+import { mentions, oneLine, safeMarkdown, linkedIssues } from "./logic.js";
 import * as alias from "./alias.js";
 
 export const FIELDS = "number,title,body,author,state,stateReason,labels,assignees,createdAt,updatedAt,comments,url";
@@ -244,6 +246,7 @@ export default class Issues extends View {
 
     const store = this.stores[repo];
     const list = this.shown(store);
+    const linked = linkedIssues(prs, repoInfo.branch, store?.issues ?? []);
     const seg = ([id, label]) => div().id(`f-${id}`).h(26).px(10).flex().items_center().rounded(2)
       .font_family(FONT.body).font_semibold().text_size(13)
       .bg(this.filter === id ? c.raised : c.surface).border(1).border_color(this.filter === id ? c.line : c.surface)
@@ -260,6 +263,10 @@ export default class Issues extends View {
 
     return shell.child(tools)
       .child(v_flex().id("issues").flex_1().min_h(0).overflow_y_scrollbar()
+        .when(linked.length > 0, (el) => el
+          .child(div().px(12).pt(12).pb(6).child(eyebrow("Linked to this branch")))
+          .children(linked.map((i) => this.row(i, repo, "l")))
+          .when(this.mentioned.length === 0, (el) => el.child(div().px(12).pt(12).pb(6).child(eyebrow(FILTERS.find(([id]) => id === this.filter)[1])))))
         .when(this.mentioned.length > 0, (el) => el
           .child(div().px(12).pt(12).pb(6).child(eyebrow("In this terminal")))
           .children(this.mentioned.map((i) => this.row(i, repo, "m")))

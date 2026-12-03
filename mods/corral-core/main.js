@@ -19,7 +19,7 @@ import { View, div } from "gpui-kit";
 import { agents, appHome, checking, exec, focused, home, layout, readTextFile, setShared, shared, spaces, watchFolder, window } from "herdr";
 import { parseConfig, parsePs, accountFor, track, parseStatus, SAFE_GIT, gitArgs, filterNames, ci, expand, claudeFromStatusline, claudeFromJson, codexFromLines, newest, windowView } from "./logic.js";
 
-const PR_FIELDS = "number,title,author,headRefName,isDraft,reviewDecision,statusCheckRollup,updatedAt,url";
+const PR_FIELDS = "number,title,author,headRefName,isDraft,reviewDecision,statusCheckRollup,updatedAt,url,closingIssuesReferences";
 
 const FOLDERS = "space.folders";
 
@@ -228,6 +228,8 @@ export function compactPr(p) {
   return {
     number: p.number, title: p.title, author: p.author?.login ?? null, branch: p.headRefName,
     draft: p.isDraft, review: p.reviewDecision || null, updated: p.updatedAt, url: p.url, ci: ci(p.statusCheckRollup),
+    // The issues this PR closes ("Fixes #12"), for the Issues panel's "Linked to this branch".
+    closes: (p.closingIssuesReferences ?? []).map((r) => ({ number: r.number, repo: `${r.repository?.owner?.login}/${r.repository?.name}` })),
   };
 }
 

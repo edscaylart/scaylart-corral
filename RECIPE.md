@@ -96,6 +96,7 @@ The two theme files keep every text color at 4.5:1 or more. Light amber (3.4:1) 
   - **Issues**:
     - Open / Closed / Assigned to me, search, and sort (Newest, Oldest, Recently updated, Most commented).
     - Each row shows its state shape and word, title, `#N`, age, comments, "you" and labels (bug in danger).
+    - "LINKED TO THIS BRANCH" first: the issues the branch's open PR closes (`closingIssuesReferences` from corral-core's `gh pr list`, same repository only, from the panel's cache). Hidden when there are none.
     - "IN THIS TERMINAL" lists #numbers from the focused terminal's last 300 lines, read every 3s while the panel shows.
     - Clicking an issue opens a dialog: title, state, description, comments, Assignee, Linked PR, Labels, a comment field, "Hand to Claude Code" (a new tab running `claude` with the first message `fix #N: <title>`), Comment, and Close or Reopen.
     - Repos without issues say so.
@@ -169,5 +170,6 @@ The two theme files keep every text color at 4.5:1 or more. Light amber (3.4:1) 
 - In a repo with changes, Changes lists them with +/−. "Commit N files" commits them, and the count in the tab bar drops.
 - On a branch with a PR, the PRs panel puts it first with its checks, and the status bar chip shows its CI state.
 - Typing `#5` in the focused terminal of a repo with issue 5 adds it under "In this terminal" within 3s.
+- On a branch whose open PR says "Fixes #5", issue 5 shows under "Linked to this branch" after the next PR sync.
 - The Dashboard shows today's date, the six tiles, and one usage card per configured account. Codex has numbers without setup. Claude has numbers after `./install.sh --statusline <dir>` and one status line refresh.
 - ⌘⇧H replaces folder, space, agent, account and branch names with made-up ones.
