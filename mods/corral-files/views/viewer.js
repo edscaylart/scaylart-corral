@@ -25,6 +25,10 @@ import { editorId, foundEditors } from "../actions/outside.js";
 import { fileIcon, isLight } from "../files/file-icons.js";
 import { TEXT, FileIcon, IconButton, Markdown, Message, MenuButton, TextButton, codeFont, codeSize, theme } from "./ui.js";
 
+// Corral: status and diff read the index, which can run a repository's core.fsmonitor command;
+// these turn that, hooks, external diff and diff drivers off (as Corral's SAFE_GIT does).
+const VIEWER_GIT = ["--no-optional-locks", "-c", "core.fsmonitor=false", "-c", "core.untrackedCache=false", "-c", "core.hooksPath=/dev/null", "-c", "diff.external="];
+
 const CHAR_WIDTH = 0.62; // Of the code font's size, to size the sideways scroll.
 const LINE_COLUMNS = 6; // The number column and a margin, in the same units.
 const rowHeight = () => Math.round(codeSize() * 1.6);
@@ -118,8 +122,13 @@ export const viewerMethods = {
     if (!file || !this.gutterOn || this.diffing || isImage(file.path)) return;
     this.diffing = file;
     cx.spawn(async (cx) => {
-      const git = (args) =>
-        exec("git", ["--no-optional-locks", ...args], { cwd: file.root, on: file.on }).catch(() => null);
+      const run = (args) =>
+        exec("git", [...VIEWER_GIT, ...args], { cwd: file.root, on: file.on }).catch(() => null);
+      // Corral: status and diff can run a repository's filter.<name>.clean command; turn each off.
+      const config = await run(["config", "--get-regexp", "^filter\\."]);
+      const names = [...new Set((config?.stdout ?? "").split("\n").map((l) => l.match(/^filter\.(.+)\.(clean|smudge|process|required)\s/)?.[1]).filter(Boolean))];
+      const off = names.flatMap((n) => ["-c", `filter.${n}.clean=`, "-c", `filter.${n}.smudge=`, "-c", `filter.${n}.process=`, "-c", `filter.${n}.required=false`]);
+      const git = (args) => run([...off, ...args]);
       let marks = [];
       const status = await git(["status", "--porcelain=v1", "--", file.path]);
       if (status?.code === 0 && status.stdout.startsWith("??")) {
