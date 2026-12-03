@@ -66,7 +66,7 @@ export default class Search extends View {
       run("layout.select", { stack: "panel-body", child: x.kind === "file" ? "files" : "prs" });
       run("layout.show", { id: "panel" });
       if (x.kind === "file") setShared("corral.files.open", { path: x.f, at: Date.now() });
-      else setShared("corral.prs.expand", { number: x.p.number, at: Date.now() });
+      else setShared("corral-prs.open", { space: spaces().find((s) => s.active)?.id, number: x.p.number, repo: shared("corral.prs")?.slug, at: Date.now() });
     }
   }
 

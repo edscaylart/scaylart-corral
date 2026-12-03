@@ -23,6 +23,23 @@ Better Changes 2.7.0 (https://github.com/munza/herdr-mods/tree/main/better-chang
                                write it added to views/sidebar.js; mod.json place "none"
   - tests/changes.test.cjs     modified: mod renamed; the Better Icons test reads mods/better-icons
 
+Branch PR 2.6.0 (https://github.com/munza/herdr-mods/tree/main/branch-pr, commit 35425e6). Its NOTICE reads:
+    Branch PR extracts the pull-request integration originally developed in
+    herdr-workflow by Tawsif Aqib, including its native UI, GitHub CLI Go bridge,
+    agent actions, and tests. Its bundled UI SVG icons are adapted from Herdr
+    Desktop's icon set.
+  - mods/corral-prs/**          modified: renamed from branch-pr (paths, settings name, shared
+                                `corral-prs.open`, Better Changes became corral-changes);
+                                views/ui.js restyled with Corral's tokens through a theme()-shaped
+                                palette that every view reads; radii, spacing and fonts changed;
+                                spinners removed; agents drawn with Corral's status mark; Markdown
+                                without raw HTML and with http(s)-only links; mod.json title
+  - tools/pr-helper/**          copied from helper/ (main.go, main_test.go, go.mod); the
+                                installer (helper/install) left out, install.sh builds it instead
+  - tests/prs.test.cjs,
+    tests/prs-settings.test.cjs modified: paths and names; Corral's ui.js stood in; group
+                                labels matched case-insensitively
+
 Better Icons 1.0.0 (https://github.com/munza/herdr-mods/tree/main/better-icons, commit 35425e6),
 Copyright 2026 Tawsif Aqib. Its NOTICE reads:
     Better Icons bundles icons from the Material Icon Theme for VS Code, version

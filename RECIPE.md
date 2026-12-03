@@ -88,11 +88,13 @@ The two theme files keep every text color at 4.5:1 or more. Light amber (3.4:1) 
     - "Ask agent to write it": `hc send` asks the focused tab's agent to save a message to `<git dir>/CORRAL_COMMIT_MSG` (`git rev-parse --git-path`, so worktrees work). The box polls for 3 minutes, fills itself and deletes the file.
     - Clicking a file opens one reusable centre tab per space with the diff on sunken, in the code font, syntax-coloured. Corral's pane header shows `CHANGES / <folder> · <group>`, the file, `+N −N` and a Whole file / Changes only toggle (shared `corral-changes.full-file`), and the diff drops its own row.
     - The refresh icon dims while reading instead of spinning.
-  - **PRs**:
-    - Open / Mine / Review requested.
-    - The current branch's PR is first, with an accent border, open, and its checks: circle-check "passed", circle-x "failed", ring "running", dot "skipped". Clicking a check opens its link.
-    - "Send failure to agent": the last 120 lines of each failed job's `gh run view --log-failed` (up to 3 jobs) go to the tab's agent.
-    - "Open on GitHub".
+  - **PRs**: Corral's fork of [Branch PR](https://github.com/munza/herdr-mods/tree/main/branch-pr) 2.6.0 in `mods/corral-prs`.
+    - Branch / Repo header tabs with mono counts. Branch lists the checkout's PRs and opens the only one; Repo has search, All / Created / Involved and Open / Draft / Merged / Closed / All.
+    - A PR: stats (checks, reviews, unresolved threads, Ready / Conflicts / Behind), Overview, Comments, Checks, Files, Reviewers and Worktrees. "Fix with agent" on a failed check and "Send N to agent" for threads pick an agent, a `(spawn)` sub-agent or a new one. Actions holds Merge, Merge when ready, Close and Reopen, each confirmed first.
+    - Files opens a file's diff in Corral's Changes centre tab, with Better Icons' icons.
+    - Restyled in `views/ui.js`: a `theme()` built from Corral's tokens, 0 radius on the panel, rows and cards, 2px on controls, spacing in steps of 4, Instrument Sans text, uppercase JetBrains Mono group labels, mono counts and numbers, brand primary, no spinners, agents with Corral's status mark and word. Markdown draws no raw HTML and opens only http(s) links.
+    - Every read goes through `mods/corral-prs/bin/herdr-pr`, a Go bridge to `gh` that `install.sh` builds from `tools/pr-helper` (Go 1.23+). It isn't committed.
+    - ⌘K opens a PR here through shared `corral-prs.open` `{ space, number, repo, at }`.
   - **Issues**:
     - Open / Closed / Assigned to me, search, and sort (Newest, Oldest, Recently updated, Most commented).
     - Each row shows its state shape and word, title, `#N`, age, comments, "you" and labels (bug in danger).
@@ -168,7 +170,7 @@ The two theme files keep every text color at 4.5:1 or more. Light amber (3.4:1) 
 - An agent that starts `hc run` children shows "hc N subagents" under it, and clicking a child opens its terminal window while the tab stays put.
 - Closing the active tab with its X selects its neighbor.
 - In a repo with changes, Changes lists them with +/−. "Commit N files" commits them, and the count in the tab bar drops.
-- On a branch with a PR, the PRs panel puts it first with its checks, and the status bar chip shows its CI state.
+- On a branch with a PR, the PRs panel's Branch tab opens it with its stats, and the status bar chip shows its CI state.
 - Typing `#5` in the focused terminal of a repo with issue 5 adds it under "In this terminal" within 3s.
 - On a branch whose open PR says "Fixes #5", issue 5 shows under "Linked to this branch" after the next PR sync.
 - The Dashboard shows today's date, the six tiles, and one usage card per configured account. Codex has numbers without setup. Claude has numbers after `./install.sh --statusline <dir>` and one status line refresh.

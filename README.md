@@ -23,7 +23,7 @@ A Herdr layout for running many coding agents across folders, accounts and machi
 - **Panels (400px).**
   - Files: a tree with colour file and folder icons from Better Icons, fuzzy find (⌘P) and M/A marks.
   - Changes: Corral's restyle of [Better Changes](https://github.com/munza/herdr-mods/tree/main/better-changes). Changes and Commits tabs, flat or tree lists grouped as Conflicts / Staged / Unstaged / Committed, stage and unstage per file or all, Commit or Amend, and "Ask agent to write it". Clicking a file opens its diff in one reusable centre tab, inline or side by side, syntax-coloured, with a Whole file toggle in the header.
-  - PRs: the current branch's PR first, with its checks, "Send failure to agent" and "Open on GitHub".
+  - PRs: Corral's restyle of [Branch PR](https://github.com/munza/herdr-mods/tree/main/branch-pr). The branch's PRs and the repo's, with search and filters. A PR shows checks, reviews and unresolved threads at a glance, then its comments, checks with failed output, files (diffs open in the Changes tab), reviewers and worktrees. "Fix with agent" and "Send N to agent" hand failures and threads to an agent, and Actions merges, closes or reopens, asking first.
   - Issues: "Linked to this branch" (issues the branch's PR closes), "In this terminal", filters, search, sorting, and an issue view with "Hand to Claude Code".
 - **Dashboard.**
   - Six tiles, each with a mini chart.
@@ -56,6 +56,7 @@ cd ~/Developer/herdr/scaylart-corral
 - Copies `mods/better-icons` there when you have none. It's a copy, not a symlink, because Herdr loads its code through a symlink but not its icons.
 - Never overwrites a file or mod that already exists.
 - Merges `keys.json`. It keeps every key you already bound, and saves your file from before Corral as `keys.json.bak` (once; later runs leave it alone).
+- Builds the PRs panel's helper (`tools/pr-helper`, needs Go 1.23+, for example `brew install go`) into `mods/corral-prs/bin/`. Without Go it says so, and the PRs panel shows what to run.
 - Creates `data/corral/config.json` from the example when you have none.
 - Checks every mod, then switches to Corral. `ctrl-shift-l` switches back.
 
@@ -122,7 +123,8 @@ All keys are in the `layout:scaylart-corral` section, so they never change your 
 
 Mods are trusted code. Corral:
 - runs `git` read-only in the focused repository (with fsmonitor, hooks, external diff and filters turned off), and `git add` and `git commit` when you click Commit;
-- runs `gh` for PRs, checks, failed job logs and issues;
+- runs `gh` for PRs, checks, failed job logs and issues (the PRs panel through its helper, `mods/corral-prs/bin/herdr-pr`);
+- in the PRs panel, only on a click: posts comments and replies, resolves threads, merges, closes or reopens a PR, requests reviews, fetches PR heads and creates git worktrees and branches, writes `branch.<name>.herdr-pr` to git config, and sends messages to agents;
 - runs `hc` to read the focused terminal (to find issue numbers and an agent's question) and to send text to an agent when you click "Send failure to agent" or "Ask agent to write it";
 - runs `ps` to match agents to accounts;
 - reads the Claude Code and Codex files named above;
@@ -131,7 +133,7 @@ Mods are trusted code. Corral:
 ## Development
 
 ```sh
-node --test tests/*.test.mjs tests/*.test.cjs   # quota model, history stats, parsers, contrast, shared copies, Changes with real git
+node --test tests/*.test.mjs tests/*.test.cjs   # (and: cd tools/pr-helper && go test ./...) quota model, history stats, parsers, contrast, shared copies, Changes with real git
 tools/sync.sh                  # copy shared/*.js into every mod after editing them
 tools/reload.sh                # load edited mods into a running Herdr
 ```
@@ -139,6 +141,7 @@ tools/reload.sh                # load edited mods into a running Herdr
 ## Credits
 
 - [Better Changes](https://github.com/munza/herdr-mods) by Tawsif Aqib (Apache-2.0): the Changes panel and diff tab, restyled.
+- [Branch PR](https://github.com/munza/herdr-mods/tree/main/branch-pr) by Tawsif Aqib (Apache-2.0): the PRs panel, its Go helper and tests, restyled.
 - [Better Icons](https://github.com/munza/herdr-mods/tree/main/better-icons) by Tawsif Aqib (Apache-2.0), bundled unchanged: file and folder icons in Files, Changes and ⌘K, from the [Material Icon Theme](https://github.com/material-extensions/vscode-material-icon-theme) (MIT).
 - [herdr-issues](https://github.com/jankeesvw/herdr-issues) by Jankees van Woezik (MIT): the Issues panel's cache, sync, terminal mentions and gh actions.
 - [herdr-agent-usage](https://github.com/senna-lang/herdr-agent-usage) by senna (MIT): the quota model (bands, run-out projection), ported to JavaScript.

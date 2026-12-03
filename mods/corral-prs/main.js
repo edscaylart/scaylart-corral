@@ -1,175 +1,272 @@
-// PRs panel for the focused terminal's repository (gh). Filters Open / Mine / Review requested.
-// The current branch's PR comes first, highlighted and open: its checks (passed, failed,
-// running, skipped: an icon and a word each), "Send failure to agent" (the failed jobs' logs go
-// to this tab's agent with hc send) and "Open on GitHub". Other PRs open the same way on click.
-// Open PRs come from corral-core (shared "corral.prs"); Mine and Review requested are asked here.
+// Branch PR: a pull-request sidebar, for the current branch and the whole
+// repository. The class is built from separate files, so a method used here may
+// live in any of:
+//   state/saved.js        filters, the open PR and read markers across reloads
+//   github/discovery.js   which repository and PR this copy is looking at
+//   github/reads.js       loading lists, details, jobs and logs through the helper
+//   actions/changes.js    merging, closing, reviews and comments
+//   actions/agents.js     who is on a PR, and handing work to them
+//   actions/worktrees.js  a PR's checkouts
+//   actions/menus.js      the popup menus
+//   views/list.js, detail.js, conversation.js, checks.js, worktrees.js   the drawing
+//   views/files.js        the Files tab, and handing a file's diff to Better Changes
+// github/model.js says what GitHub's answers mean; views/ui.js holds every look.
+import { View } from "gpui-kit";
+import { InputState, TextareaState } from "gpui-base";
+import { spaces, panes, nextCommand, layout, readTextFile, appHome, shared } from "herdr";
+import { loadSettings, duration } from "./settings.js";
+import { followFileIcons } from "./file-icons.js";
+import { savedMethods } from "./state/saved.js";
+import { discoveryMethods } from "./github/discovery.js";
+import { readMethods } from "./github/reads.js";
+import { changeMethods } from "./actions/changes.js";
+import { agentMethods } from "./actions/agents.js";
+import { worktreeMethods } from "./actions/worktrees.js";
+import { menuMethods } from "./actions/menus.js";
+import { listMethods } from "./views/list.js";
+import { detailMethods } from "./views/detail.js";
+import { conversationMethods } from "./views/conversation.js";
+import { checksMethods } from "./views/checks.js";
+import { worktreeViewMethods } from "./views/worktrees.js";
+import { filesMethods } from "./views/files.js";
+import { panelShown, ghProblem } from "./github/model.js";
+import { Panel } from "./views/ui.js";
 
-import { View, div } from "gpui-kit";
-import { v_flex, h_flex } from "gpui-base";
-import { exec, shared, setShared, agents, focused, hc, notify, checking } from "herdr";
-import { tk, FONT, icon, eyebrow, mono, primary, secondary, iconButton, tag, hidden, ago } from "./ui.js";
-import { ci, CI_WORD } from "./logic.js";
-import * as alias from "./alias.js";
+const CONTEXT_POLL_MS = 1000;
+const REFRESH_INTERVAL_MS = 60000;
+const FIRST_LOAD_LIMIT_MS = 30000;
+const NOTICE_MS = 5000;
+// Better Search asks for one by shared `corral-prs.open`, { space, number, repo, at }; older asks are let go.
+const ASK_MS = 10000;
+const ASK_POLL_MS = 100;
+// Preferences a person may change in the installed mod.json under `settings`.
+const DEFAULT_SETTINGS = {
+  refresh: { every: "60s", search_debounce: "450ms" },
+  list: { page_size: 25, default: { tab: "all", state: "open" } },
+  worktrees: { root: "~/.herdr/worktrees", open_with: "terminal" },
+  logs: { keep_last: "60KB" },
+  tools: { github: "gh" },
+};
 
-const FIELDS = "number,title,author,headRefName,isDraft,reviewDecision,statusCheckRollup,updatedAt,url";
-const FILTERS = [["open", "Open"], ["mine", "Mine"], ["review", "Review requested"]];
-const LOG_LINES = 120;
+// Each space's last terminal folder and branch.
+const lastTerminal = new Map();
 
-function compact(p) {
-  return { number: p.number, title: p.title, author: p.author?.login ?? null, branch: p.headRefName, draft: p.isDraft, review: p.reviewDecision || null, updated: p.updatedAt, url: p.url, ci: ci(p.statusCheckRollup) };
+function activeSpace() {
+  const sp = spaces().find((s) => s.active);
+  if (!sp) return null;
+  const tab = sp.tabs?.find((t) => t.active)?.id;
+  const candidates = panes().filter((p) => p.tab === tab && p.cwd);
+  const current = candidates.find((p) => p.focused) ?? candidates[0];
+  if (current) lastTerminal.set(sp.id, { folder: current.cwd, branch: current.branch });
+  // A tab with no terminal, such as a diff, keeps the last one's, so the PR isn't read again.
+  const last = lastTerminal.get(sp.id);
+  return { ...sp, folder: last?.folder ?? sp.folder, branch: last?.branch ?? sp.branch };
 }
 
-export function openUrl(url) {
-  return exec("open", [url]).catch(() => exec("xdg-open", [url]));
+function spaceContextKey(space) {
+  if (!space) return "";
+  return `${space.machine ?? "local"}:${space.id}:${space.folder}:${space.branch ?? ""}`;
 }
 
-export default class Prs extends View {
+class PullRequests extends View {
   init(_props, cx) {
-    this.filter = "open";
-    this.lists = {};
-    this.expanded = null;
-    this.expandAt = shared("corral.prs.expand")?.at ?? 0;
-    if (checking()) return;
-    cx.spawn(async (cx) => {
-      const r = await exec("gh", ["api", "user", "-q", ".login"], { timeout: 15000 }).catch(() => null);
-      this.me = r?.code === 0 ? r.stdout.trim() : null;
+    this.view = localStorage.getItem("view") === "all" ? "all" : "branch";
+    this.reopenSaved = true;
+    this.closedGroups = new Set(this.readStoredList("closed-groups"));
+    this.entryOpen = {};
+    this.branchPRs = [];
+    this.remotes = [];
+    this.items = [];
+    this.cursors = {};
+    this.cache = {};
+    this.snapshots = new Map();
+    this.listToken = 0;
+    this.detailToken = 0;
+    this.repoToken = 0;
+    this.branchToken = 0;
+    this.searchToken = 0;
+    this.settleToken = 0;
+
+    this.menuFocus = cx.focus_handle();
+    this.remoteTrigger = cx.focus_handle();
+    this.scopeTrigger = cx.focus_handle();
+    this.stateTrigger = cx.focus_handle();
+    this.authorTrigger = cx.focus_handle();
+
+    this.workflowOpen = {};
+    this.checkOpen = {};
+    this.jobs = {};
+    this.logs = {};
+    this.author = "";
+    this.section = "overview";
+    this.fileLayout = localStorage.getItem("files-layout") === "flat" ? "flat" : "tree";
+    this.closedFolders = new Set();
+    // Better Icons' pictures for the Files tab, when it's installed.
+    followFileIcons(this, cx);
+    this.settings = DEFAULT_SETTINGS;
+    this.settingsProblems = [];
+    this.tab = DEFAULT_SETTINGS.list.default.tab;
+    this.state = DEFAULT_SETTINGS.list.default.state;
+    this.applySettings(cx);
+    // shortcut: checked once, so installing Better Changes takes effect after the next reload.
+    this.hasBetterChanges = false;
+    readTextFile(`${appHome()}/mods/corral-changes/mod.json`)
+      .then((raw) => (this.hasBetterChanges = raw !== null))
+      .catch(() => {});
+    this.search = InputState.new({ placeholder: "Search · #482, text, author:login" });
+    this.search.on("change", (_e, cx) => {
+      if (!this.restoringSearch) this.searchChanged(cx);
+    });
+    this.editor = TextareaState.new({ placeholder: "Write a comment…", rows: 4 });
+    this.editor.on("change", (_e, cx) => {
+      if (this.draftKey) localStorage.setItem(this.draftKey, this.editor.value());
       cx.notify();
     });
-  }
-
-  fetch(filter, slug, on, cx) {
-    const args = ["pr", "list", "-R", slug, "--state", "open", "--limit", "100", "--json", FIELDS];
-    if (filter === "mine") args.push("--author", "@me");
-    if (filter === "review") args.push("--search", "review-requested:@me");
-    const key = `${filter}:${slug}`;
-    this.lists[key] = { loading: true, items: this.lists[key]?.items ?? [] };
-    cx.spawn(async (cx) => {
-      const r = await exec("gh", args, { on, timeout: 30000 }).catch((e) => ({ code: 1, stderr: String(e) }));
-      this.lists[key] = r.code === 0 ? { items: JSON.parse(r.stdout).map(compact) } : { items: [], error: (r.stderr || "gh failed").trim().split("\n")[0] };
+    // Its own state, so a new comment stays put while a reply or handoff is being written.
+    this.newComment = TextareaState.new({ placeholder: "Write a comment…", rows: 4 });
+    this.newComment.on("change", (_e, cx) => {
+      if (this.commentKey) localStorage.setItem(this.commentKey, this.newComment.value());
       cx.notify();
     });
+    // Its own state, so a squash message never mixes with a comment draft.
+    this.squashMessage = TextareaState.new({ placeholder: "Commit message", rows: 6 });
+    this.squashMessage.on("change", (_e, cx) => cx.notify());
+    this.startPolling(cx);
+    this.listenForCommands(cx);
+
+    const space = activeSpace();
+    this.changeSpace(space, spaceContextKey(space), cx);
   }
 
-  refresh(cx) {
-    setShared("corral.prs.poke", Date.now());
-    const prs = shared("corral.prs");
-    if (prs?.slug && this.filter !== "open") this.fetch(this.filter, prs.slug, shared("corral.repo")?.on ?? null, cx);
-  }
-
-  agent() {
-    const tab = focused()?.tab;
-    return agents().find((a) => a.tab === tab && a.focused) ?? agents().find((a) => a.tab === tab);
-  }
-
-  sendFailure(pr, slug, on, cx) {
-    const agent = this.agent();
-    if (!agent) { notify({ title: "No agent in this tab", body: "Start an agent here, then send the failure.", level: "warning" }); return; }
-    const failed = pr.ci.list.filter((c) => c.state === "failed");
-    this.sending = pr.number;
+  // Read the installed mod.json once; list defaults apply until a saved view exists.
+  applySettings(cx) {
     cx.spawn(async (cx) => {
-      const parts = [];
-      for (const c of failed.slice(0, 3)) {
-        let log = "";
-        if (c.run) {
-          const args = ["run", "view", c.run, "-R", slug, "--log-failed"];
-          if (c.job) args.push("--job", c.job);
-          const r = await exec("gh", args, { on, timeout: 60000 }).catch(() => null);
-          log = (r?.stdout ?? "").trim().split("\n").slice(-LOG_LINES).join("\n");
-        }
-        parts.push(`Check "${c.name}" failed${c.url ? ` (${c.url})` : ""}.${log ? `\nLast ${LOG_LINES} lines of its log:\n\`\`\`\n${log}\n\`\`\`` : ""}`);
+      const { settings, problems } = await loadSettings("corral-prs", DEFAULT_SETTINGS);
+      this.settings = settings;
+      this.settingsProblems = problems;
+      // Only while nothing has been chosen yet, by a saved view or a click.
+      const untouched =
+        !this.viewWasSaved &&
+        this.tab === DEFAULT_SETTINGS.list.default.tab &&
+        this.state === DEFAULT_SETTINGS.list.default.state;
+      const { tab, state } = settings.list.default;
+      if (untouched && (tab !== this.tab || state !== this.state)) {
+        this.tab = tab;
+        this.state = state;
+        // The first load may already have used the shipped defaults.
+        if (this.view === "all" && this.repo) this.loadList(cx);
       }
-      const text = `CI is failing on PR #${pr.number} (${pr.branch}).\n\n${parts.join("\n\n")}\n\nFind the cause and fix it.`;
-      const r = await hc(["send", agent.address, text]).catch(() => null);
-      this.sending = null;
-      notify(r?.code === 0 ? { title: "Sent to the agent", body: `PR #${pr.number}: ${failed.length} failed ${failed.length === 1 ? "check" : "checks"}`, level: "success" } : { title: "Could not send to the agent", level: "error" });
       cx.notify();
     });
-    cx.notify();
   }
 
-  checkRow(c) {
-    const t = tk();
-    const look = { passed: ["circle-check", t.success, "passed"], failed: ["circle-x", t.danger, "failed"], running: ["loader-circle", t.tide, "running"], skipped: ["circle-dot", t.muted, "skipped"] }[c.state];
-    return h_flex().id(`check-${c.name}`).h(26).gap(8).items_center().flex_none()
-      .when(Boolean(c.url), (el) => el.hover((s) => s.bg(t.surface)).on_click(() => openUrl(c.url)))
-      .child(icon(look[0], 14, look[1]))
-      .child(div().w(56).font_family(FONT.mono).font_medium().text_size(11).text_color(look[1]).child(look[2]))
-      .child(div().flex_1().min_w(0).truncate().font_family(FONT.body).text_size(12).text_color(t.ink).child(c.name));
+  // Better Search's ask, looked for often so the panel turns to it at once.
+  takeAsk(cx) {
+    const ask = shared("corral-prs.open");
+    if (!ask || ask.at <= (this.askedAt ?? 0)) return;
+    // Follow the space first, as the slower look does, so it can't cancel this load after.
+    const sp = activeSpace();
+    const key = spaceContextKey(sp);
+    if (key !== this.spaceKey) this.changeSpace(sp, key, cx);
+    // A write in progress finishes first; the ask waits for the next look.
+    if (ask?.number && ask.space === sp?.id && ask.at > (this.askedAt ?? 0) && Date.now() - ask.at < ASK_MS && !this.mutating) {
+      this.askedAt = ask.at;
+      // What was open last time mustn't replace what was asked for when the list loads.
+      this.reopenSaved = false;
+      this.restoreSelection = null;
+      // As a click in the list does: what was open goes, and "Loading #N…" shows until it's here.
+      if (this.pr) this.leavePR();
+      this.pr = null;
+      this.composer = null;
+      this.jobs = {};
+      this.logs = {};
+      this.notice = null;
+      this.opening = { number: ask.number };
+      this.openPR(ask.number, cx, ask.repo || this.repo);
+      cx.notify();
+    }
   }
 
-  ciTag(p) {
-    const t = tk();
-    const s = p.ci.state;
-    const color = { failed: t.danger, running: t.tide, passed: t.success, none: t.muted }[s];
-    const shape = s === "failed" ? icon("circle-x", 12, color) : s === "running" ? div().size(8).rounded(8).border(2).border_color(color) : s === "passed" ? div().size(8).rounded(8).bg(color) : div().size(8).rounded(8).border(1).border_color(color);
-    return tag(CI_WORD[s], color, { mark: shape });
+  startPolling(cx) {
+    cx.timer.every(ASK_POLL_MS, (cx) => this.takeAsk(cx));
+    cx.timer.every(CONTEXT_POLL_MS, (cx) => {
+      // A read that never answers mustn't leave the tabs locked; the helper itself
+      // gives up after 26 seconds.
+      if (Date.now() - this.contextSince > FIRST_LOAD_LIMIT_MS) {
+        this.listLoaded = true;
+        this.branchLoaded = true;
+      }
+      // A confirmation says its piece and goes; an error stays until it's dealt with.
+      if (this.notice !== this.noticeShown) {
+        this.noticeShown = this.notice;
+        this.noticeSince = Date.now();
+      } else if (this.notice && Date.now() - this.noticeSince > NOTICE_MS) {
+        this.notice = null;
+        cx.notify();
+      }
+      const sp = activeSpace();
+      const key = spaceContextKey(sp);
+      if (key !== this.spaceKey) this.changeSpace(sp, key, cx);
+      this.rememberView();
+      const minute = Math.floor(Date.now() / 60000);
+      if (minute !== this.updatedMinute && this.lastUpdated) {
+        this.updatedMinute = minute;
+        cx.notify();
+      }
+      const due =
+        Date.now() - (this.refreshed ?? 0) >
+        duration(this.settings.refresh.every, REFRESH_INTERVAL_MS);
+      // Coming back to a hidden panel makes it due at once, if it's been a while.
+      // A space still settling starts its own reads.
+      if (!this.busy && !this.mutating && !this.settling && due && panelShown(layout(), "corral-prs"))
+        this.refresh(cx);
+    });
   }
 
-  card(p, current, slug, on) {
-    const t = tk();
-    const open = current || this.expanded === p.number;
-    const who = p.author && p.author === this.me ? "you" : hidden() ? "" : p.author ?? "";
-    const title = hidden() ? alias.title(p.title) : p.title;
-    const head = h_flex().gap(8).items_start()
-      .child(mono(`#${p.number}`, 12, t.accent))
-      .child(v_flex().flex_1().min_w(0).gap(2)
-        .child(div().font_family(FONT.body).font_semibold().text_size(13).text_color(t.ink).child(title))
-        .child(div().truncate().font_family(FONT.mono).font_medium().text_size(11).text_color(t.muted)
-          .child([who, hidden() ? alias.branch(p.branch) : p.branch, p.updated ? ago(Date.now() - Date.parse(p.updated)) : "", p.draft ? "draft" : ""].filter(Boolean).join(" · "))))
-      .child(this.ciTag(p));
-    const el = v_flex().id(`pr-${p.number}`).mx(12).mb(8).p(10).gap(8).flex_none()
-      .bg(open ? t.raised : t.surface).border(1).border_color(current ? t.accent : t.line)
-      .when(!current, (e) => e.hover((s) => s.bg(t.raised)).on_click((_e, cx) => { this.expanded = open ? null : p.number; cx.notify(); }))
-      .when(current, (e) => e.child(eyebrow("This branch")))
-      .child(head);
-    if (!open) return el;
-    const failed = p.ci.failed > 0;
-    return el
-      .when(p.ci.list.length > 0, (e) => e.child(v_flex().pt(4).border_t(1).border_color(t.line).children(p.ci.list.map((c) => this.checkRow(c)))))
-      .when(p.ci.list.length === 0, (e) => e.child(div().font_family(FONT.body).text_size(12).text_color(t.muted).child("No checks on this PR")))
-      .child(h_flex().gap(8).pt(4)
-        .child(primary(`send-${p.number}`, this.sending === p.number ? "Sending…" : "Send failure to agent", (_e, cx) => this.sendFailure(p, slug, on, cx), { disabled: !failed || this.sending != null }))
-        .child(secondary(`gh-${p.number}`, [icon("external-link", 14), "Open on GitHub"], () => openUrl(p.url))));
+  listenForCommands(cx) {
+    cx.spawn(async (cx) => {
+      for (;;) {
+        const command = await nextCommand();
+        if (command === "refresh") this.refresh(cx);
+        cx.notify();
+      }
+    });
   }
 
-  render(cx) {
-    const t = tk();
-    const ask = shared("corral.prs.expand");
-    if (ask?.at && ask.at !== this.expandAt) { this.expandAt = ask.at; this.expanded = ask.number; this.filter = "open"; }
-    const prs = shared("corral.prs");
-    const repo = shared("corral.repo");
-    const slug = prs?.slug, on = repo?.on ?? null;
-    const branch = repo?.branch;
+  get busy() {
+    return (
+      this.repoLoading ||
+      this.branchLoading ||
+      this.searchPending ||
+      this.loading ||
+      this.detailLoading
+    );
+  }
 
-    const seg = ([id, label]) => div().id(`f-${id}`).h(26).px(10).flex().items_center().rounded(2)
-      .font_family(FONT.body).font_semibold().text_size(13)
-      .bg(this.filter === id ? t.raised : t.surface).border(1).border_color(this.filter === id ? t.line : t.surface)
-      .text_color(this.filter === id ? t.ink : t.muted)
-      .on_click((_e, cx) => { this.filter = id; if (id !== "open" && slug && !this.lists[`${id}:${slug}`]) this.fetch(id, slug, on, cx); cx.notify(); })
-      .child(label);
-
-    const head = v_flex().flex_none().border_b(1).border_color(t.line)
-      .child(h_flex().h(44).px(12).gap(8).items_center()
-        .child(eyebrow("Pull requests"))
-        .child(div().flex_1().min_w(0).truncate().font_family(FONT.mono).font_medium().text_size(11).text_color(t.muted).child(slug && !hidden() ? slug : ""))
-        .child(iconButton("refresh", "refresh-cw", (_e, cx) => this.refresh(cx), { tip: "Refresh" })))
-      .child(h_flex().px(12).pb(10).gap(4).children(FILTERS.map(seg)));
-
-    const note = (text) => div().px(12).py(10).font_family(FONT.body).text_size(13).text_color(t.muted).child(text);
-    if (!repo?.root) return v_flex().size_full().bg(t.surface).child(head).child(note("The focused terminal is not in a git repository"));
-    if (!prs || prs.root !== repo.root) return v_flex().size_full().bg(t.surface).child(head).child(note("Loading pull requests…"));
-    if (!slug) return v_flex().size_full().bg(t.surface).child(head).child(note(prs.error === "No GitHub remote" ? "This repository has no GitHub remote" : prs.error ?? "No GitHub remote"));
-
-    const list = this.filter === "open" ? { items: prs.open, error: prs.error } : this.lists[`${this.filter}:${slug}`] ?? { loading: true, items: [] };
-    const current = prs.open.find((p) => p.branch === branch) ?? null;
-    const rest = list.items.filter((p) => p.number !== current?.number);
-
-    return v_flex().size_full().bg(t.surface).child(head)
-      .child(v_flex().id("prs").flex_1().min_h(0).overflow_y_scrollbar().pt(12)
-        .when(Boolean(current), (el) => el.child(this.card(current, true, slug, on)))
-        .children(rest.map((p) => this.card(p, false, slug, on)))
-        .when(Boolean(list.error), (el) => el.child(note(list.error)))
-        .when(!list.error && !list.loading && !rest.length && !current, (el) => el.child(note(this.filter === "review" ? "No reviews requested from you" : this.filter === "mine" ? "You have no open pull requests here" : "No open pull requests")))
-        .when(Boolean(list.loading), (el) => el.child(note("Loading…"))));
+  render() {
+    const root = Panel({ id: "pr-root" });
+    const problem = ghProblem(this.error);
+    if (problem) return this.renderGhProblem(root, problem);
+    if (this.pr) return this.renderDetail(root);
+    return this.opening ? this.renderOpening(root) : this.renderList(root);
   }
 }
+
+Object.assign(
+  PullRequests.prototype,
+  savedMethods,
+  discoveryMethods,
+  readMethods,
+  changeMethods,
+  agentMethods,
+  worktreeMethods,
+  menuMethods,
+  listMethods,
+  detailMethods,
+  conversationMethods,
+  checksMethods,
+  worktreeViewMethods,
+  filesMethods,
+);
+
+export default PullRequests;

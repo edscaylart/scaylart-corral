@@ -6,6 +6,8 @@
 #     your previous file as keys.json.bak first;
 #   - copies mods/better-icons (Better Icons, colour file icons) when none is installed: a copy,
 #     because Herdr loads its code through a symlink but not its icons;
+#   - builds the PRs panel's helper (tools/pr-helper, Go 1.23+) into mods/corral-prs/bin/herdr-pr
+#     when Go is installed; without Go the PRs panel says what to run;
 #   - creates data/corral/config.json from config/corral.example.json when there is none;
 #   - checks every mod with `herdr-app check` and switches to the layout.
 #
@@ -143,6 +145,11 @@ if [ -e "$HOME_DIR/mods/better-icons" ]; then
 else
   cp -R "$REPO/mods/better-icons" "$HOME_DIR/mods/better-icons"
   say "copy  $HOME_DIR/mods/better-icons"
+fi
+if command -v go >/dev/null 2>&1; then
+  (cd "$REPO/tools/pr-helper" && go build -trimpath -o "$REPO/mods/corral-prs/bin/herdr-pr" .) && say "build mods/corral-prs/bin/herdr-pr" || say "build failed: the PRs panel's helper (tools/pr-helper)"
+else
+  say "skip  the PRs panel's helper: install Go 1.23+ (brew install go) and run ./install.sh again"
 fi
 mkdir -p "$HOME_DIR/data/corral"
 if [ ! -e "$HOME_DIR/data/corral/config.json" ]; then
