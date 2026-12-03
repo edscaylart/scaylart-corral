@@ -21,7 +21,7 @@ A Herdr layout for running many coding agents across folders, accounts and machi
   - The + menu shows Terminal, the installed agents (1 to 5), New space and the worktree actions.
   - Panel buttons: Files, Changes, PRs and Issues, each with a count.
 - **Panels (400px).**
-  - Files: a tree, fuzzy find (⌘P) and M/A marks.
+  - Files: a tree with colour file and folder icons from Better Icons, fuzzy find (⌘P) and M/A marks.
   - Changes: Corral's restyle of [Better Changes](https://github.com/munza/herdr-mods/tree/main/better-changes). Changes and Commits tabs, flat or tree lists grouped as Conflicts / Staged / Unstaged / Committed, stage and unstage per file or all, Commit or Amend, and "Ask agent to write it". Clicking a file opens its diff in one reusable centre tab, inline or side by side, syntax-coloured, with a Whole file toggle in the header.
   - PRs: the current branch's PR first, with its checks, "Send failure to agent" and "Open on GitHub".
   - Issues: "In this terminal", filters, search, sorting, and an issue view with "Hand to Claude Code".
@@ -53,6 +53,7 @@ cd ~/Developer/herdr/scaylart-corral
 
 `install.sh` does the following:
 - Symlinks the layout, both themes and every `mods/corral-*` folder into `~/.config/herdr-app` (or `$HERDR_APP_HOME`).
+- Copies `mods/better-icons` there when you have none. It's a copy, not a symlink, because Herdr loads its code through a symlink but not its icons.
 - Never overwrites a file or mod that already exists.
 - Merges `keys.json`. It keeps every key you already bound, and saves your file from before Corral as `keys.json.bak` (once; later runs leave it alone).
 - Creates `data/corral/config.json` from the example when you have none.
@@ -138,6 +139,7 @@ tools/reload.sh                # load edited mods into a running Herdr
 ## Credits
 
 - [Better Changes](https://github.com/munza/herdr-mods) by Tawsif Aqib (Apache-2.0): the Changes panel and diff tab, restyled.
+- [Better Icons](https://github.com/munza/herdr-mods/tree/main/better-icons) by Tawsif Aqib (Apache-2.0), bundled unchanged: file and folder icons in Files, Changes and ⌘K, from the [Material Icon Theme](https://github.com/material-extensions/vscode-material-icon-theme) (MIT).
 - [herdr-issues](https://github.com/jankeesvw/herdr-issues) by Jankees van Woezik (MIT): the Issues panel's cache, sync, terminal mentions and gh actions.
 - [herdr-agent-usage](https://github.com/senna-lang/herdr-agent-usage) by senna (MIT): the quota model (bands, run-out projection), ported to JavaScript.
 - [herdr-powertools](https://github.com/stefanoginella/herdr-powertools) by Stefano Ginella (Apache-2.0): the folder model and the screenshot-mode name aliases, copied unchanged.

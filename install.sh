@@ -4,13 +4,16 @@
 #   - never overwrites a file or mod that is already there (it says so and skips it);
 #   - merges keys.json: adds Corral's keys, keeps every key you already bound, and saves
 #     your previous file as keys.json.bak first;
+#   - copies mods/better-icons (Better Icons, colour file icons) when none is installed: a copy,
+#     because Herdr loads its code through a symlink but not its icons;
 #   - creates data/corral/config.json from config/corral.example.json when there is none;
 #   - checks every mod with `herdr-app check` and switches to the layout.
 #
 #   ./install.sh                        install (safe to run again)
 #   ./install.sh --statusline <dir>     also record Claude Code quota for the account whose
 #                                       config dir is <dir> (see README, "Agent usage")
-#   ./install.sh --uninstall            remove Corral's symlinks (keys stay; see keys.json.bak)
+#   ./install.sh --uninstall            remove Corral's symlinks, and Better Icons if it is still
+#                                       Corral's unchanged copy (keys stay; see keys.json.bak)
 #
 # Herdr doesn't hot-reload a mod through a symlink: after editing, run tools/reload.sh.
 set -eu
@@ -118,6 +121,10 @@ PY
 case "${1:-}" in
   --uninstall)
     each_target | while read -r src dst; do unlink_ours "$dst"; done
+    icons="$HOME_DIR/mods/better-icons"
+    if [ -d "$icons" ] && diff -rq -x gpui-kit.d.ts -x herdr.d.ts -x jsconfig.json "$REPO/mods/better-icons" "$icons" >/dev/null 2>&1; then
+      rm -rf "$icons"; say "remove $icons"
+    fi
     say "Corral removed. Your keys.json keeps Corral's keys; keys.json.bak has your previous file."
     exit 0 ;;
   --statusline)
@@ -131,6 +138,12 @@ esac
 [ -d "$HOME_DIR" ] || { say "No Herdr app home at $HOME_DIR. Start Herdr once first."; exit 1; }
 
 each_target | while read -r src dst; do link "$src" "$dst"; done
+if [ -e "$HOME_DIR/mods/better-icons" ]; then
+  say "skip  $HOME_DIR/mods/better-icons (already installed; not overwritten)"
+else
+  cp -R "$REPO/mods/better-icons" "$HOME_DIR/mods/better-icons"
+  say "copy  $HOME_DIR/mods/better-icons"
+fi
 mkdir -p "$HOME_DIR/data/corral"
 if [ ! -e "$HOME_DIR/data/corral/config.json" ]; then
   cp "$REPO/config/corral.example.json" "$HOME_DIR/data/corral/config.json"
@@ -143,6 +156,7 @@ if command -v herdr-app >/dev/null 2>&1; then
   for m in "$REPO"/mods/corral-*/; do
     herdr-app check "$HOME_DIR/mods/$(basename "$m")" >/dev/null 2>&1 || { say "check failed: $(basename "$m")"; failed=1; }
   done
+  herdr-app check "$HOME_DIR/mods/better-icons" >/dev/null 2>&1 || { say "check failed: better-icons"; failed=1; }
   [ $failed -eq 0 ] && say "check passed: every Corral mod"
   herdr-app do layout.switch --name "$LAYOUT" >/dev/null 2>&1 && say "Switched to Corral (ctrl-shift-l switches back)." || say "Open Herdr and run: herdr-app do layout.switch --name $LAYOUT"
 fi

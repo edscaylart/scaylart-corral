@@ -21,7 +21,18 @@ Better Changes 2.7.0 (https://github.com/munza/herdr-mods/tree/main/better-chang
                                Corral's tokens (radii, sizes, fonts, palette); the views read that
                                palette; no spinner; status words in pane-header.js; Ask agent to
                                write it added to views/sidebar.js; mod.json place "none"
-  - tests/changes.test.cjs     modified: mod renamed; the Better Icons test skips without it
+  - tests/changes.test.cjs     modified: mod renamed; the Better Icons test reads mods/better-icons
+
+Better Icons 1.0.0 (https://github.com/munza/herdr-mods/tree/main/better-icons, commit 35425e6),
+Copyright 2026 Tawsif Aqib. Its NOTICE reads:
+    Better Icons bundles icons from the Material Icon Theme for VS Code, version
+    5.40.0, copyright (c) 2025 Material Extensions, licensed under the MIT License
+    (https://github.com/material-extensions/vscode-material-icon-theme). The
+    licence text ships beside them as LICENSE-material-icon-theme.txt.
+  - mods/better-icons/**                    copied unchanged (icons under MIT, text in
+                                            mods/better-icons/LICENSE-material-icon-theme.txt)
+  - mods/corral-files/file-icons.js,
+    mods/corral-search/file-icons.js        copied unchanged (file-icons.js)
 
 Herdr app shipped mods, Copyright Herdr (https://github.com/herdrdev/herdr-app):
   - mods/corral-tabs/main.js     modified from `tabs` (tab labels, per-space panel memory)

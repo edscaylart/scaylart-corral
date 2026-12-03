@@ -3,11 +3,18 @@
 // agents changed, and a read-only preview of the clicked file.
 // The folder listing and preview come from Herdr's `files` mod (Apache-2.0): see NOTICE.
 
-import { View, div } from "gpui-kit";
+import { View, div, image } from "gpui-kit";
 import { v_flex, h_flex, Editor, EditorState, InputState, Input } from "gpui-base";
 import { exec, readTextFile, shared, settings, focused, spaces, panes } from "herdr";
 import { tk, FONT, icon, eyebrow, mono, iconButton, hidden } from "./ui.js";
 import { fuzzy, SAFE_GIT } from "./logic.js";
+import { followFileIcons, fileIcon, isLight } from "./file-icons.js";
+
+// Better Icons' colour icon for a path when that mod is installed, else `fallback`.
+function fileImg(table, path, dir, open, fallback) {
+  const p = fileIcon(table, path, { dir, open, light: isLight(tk().surface) });
+  return p ? image(p).size(14).flex_none() : fallback;
+}
 
 const PER_FOLDER = 500, TOTAL = 5000;
 const LANG = { ts: "js", tsx: "js", mts: "js", cts: "js", jsx: "js", mjs: "js", toml: "yaml", jsonc: "json", svelte: "html", vue: "html" };
@@ -35,6 +42,7 @@ function place() {
 
 export default class Files extends View {
   init(_props, cx) {
+    followFileIcons(this, cx);
     this.key = null;
     this.entries = new Map();
     this.open = new Set();
@@ -137,7 +145,7 @@ export default class Files extends View {
         .hover((s) => s.bg(c.raised))
         .on_click((_e, cx) => (e.dir ? this.toggle(path, cx) : this.show(path, cx)))
         .child(e.dir ? icon(open ? "chevron-down" : "chevron-right", 12, c.muted) : div().w(12).flex_none())
-        .child(icon(e.dir ? "folder" : "file", 14, c.muted))
+        .child(fileImg(this.fileIcons, path, e.dir, open, icon(e.dir ? "folder" : "file", 14, c.muted)))
         .child(div().flex_1().min_w(0).truncate().font_family(FONT.body).text_size(13).text_color(c.ink).child(e.name))
         .when(Boolean(code), (el) => el.child(code === "•" ? div().size(6).bg(c.accent) : this.markEl(code))));
       if (e.dir && open) this.rows(path, depth + 1, out, marks);
@@ -177,7 +185,7 @@ export default class Files extends View {
       ? this.hits().map((path, i) => h_flex().id(`hit-${path}`).h(28).px(12).gap(8).items_center().flex_none()
           .bg(i === (this.at ?? 0) ? c.raised : c.surface).hover((s) => s.bg(c.raised))
           .on_click((_e, cx) => this.show(path, cx))
-          .child(icon("file", 14, c.muted))
+          .child(fileImg(this.fileIcons, path, false, false, icon("file", 14, c.muted)))
           .child(div().flex_1().min_w(0).truncate().font_family(FONT.body).text_size(13).text_color(c.ink).child(path))
           .when(Boolean(marks[path]), (el) => el.child(this.markEl(marks[path]))))
       : this.rows("", 0, [], marks);

@@ -2,17 +2,25 @@
 // focused repository's files and its open PRs. Enter or a click goes there: an agent's
 // terminal, a space, the file in the Files panel, the PR in the PRs panel.
 
-import { View, div } from "gpui-kit";
+import { View, div, image } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input } from "gpui-base";
 import { agents, spaces, shared, setShared, run, exec, props, closeOverlay, checking } from "herdr";
 import * as alias from "./alias.js";
 import { tk, FONT, icon, mark, mono, eyebrow, hidden, WORD } from "./ui.js";
 import { fuzzy, gitArgs } from "./logic.js";
+import { followFileIcons, fileIcon, isLight } from "./file-icons.js";
+
+// Better Icons' colour icon for a path when that mod is installed, else `fallback`.
+function fileImg(table, path, dir, open, fallback) {
+  const p = fileIcon(table, path, { dir, open, light: isLight(tk().surface) });
+  return p ? image(p).size(14).flex_none() : fallback;
+}
 
 const KIND = { agent: "Agent", space: "Space", file: "File", pr: "PR" };
 
 export default class Search extends View {
   init(_props, cx) {
+    followFileIcons(this, cx);
     this.query = "";
     this.at = 0;
     this.files = [];
@@ -82,7 +90,7 @@ export default class Search extends View {
         .children(list.map((x, i) => h_flex().id(`r-${x.key}`).h(40).px(14).gap(10).items_center().flex_none()
           .bg(i === this.at ? c.surface : c.raised).hover((s) => s.bg(c.surface))
           .on_click(() => this.go(x))
-          .child(x.kind === "agent" ? mark(x.status, 10) : icon(ic[x.kind], 14, c.muted))
+          .child(x.kind === "agent" ? mark(x.status, 10) : x.kind === "file" ? fileImg(this.fileIcons, x.f, false, false, icon("file", 14, c.muted)) : icon(ic[x.kind], 14, c.muted))
           .child(v_flex().flex_1().min_w(0)
             .child(div().truncate().font_family(FONT.body).font_semibold().text_size(13).text_color(c.ink).child(x.title))
             .child(div().truncate().font_family(FONT.mono).font_medium().text_size(11).text_color(c.muted).child(hidden() && x.kind === "file" ? "" : x.sub)))

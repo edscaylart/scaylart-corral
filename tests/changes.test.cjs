@@ -753,14 +753,14 @@ test("a handed-over patch, as from Branch PR, shows without reading Git's diff",
   assert.deepEqual(mod.head(), { title: "a.go", detail: "src · PR #5", icon: "mods/corral-changes/icons/file.svg", add: 1, del: 1 });
 });
 
-// Corral: Better Icons lives in upstream's repository, not this one; skipped when it's absent.
-const BETTER_ICONS = path.join(__dirname, "../../better-icons");
+// Corral vendors Better Icons at mods/better-icons, so the repo root stands in for Herdr's home.
+const BETTER_ICONS = path.join(__dirname, "..", "mods", "better-icons");
 test("with Better Icons installed, the diff's head carries its full-colour icon", { skip: !fs.existsSync(BETTER_ICONS) }, async () => {
   const { root } = repo();
   const source = { cwd: root, on: null };
   const file = { path: "src/a.go", add: 1, del: 1, patch: "@@ -1 +1 @@\n-old\n+new" };
   const selection = { context: JSON.stringify(source), path: file.path, scope: "patch", commit: { short: "PR #5" }, file, at: 1 };
-  const home = path.join(__dirname, "../../better-icons");
+  const home = path.join(__dirname, "..");
   const { mod, cx } = load(root, { home, props: { mode: "diff", space: "s", source, selection } });
   await cx.settle();
   assert.ok(mod.fileIcons, "the table loaded");
