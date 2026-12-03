@@ -49,7 +49,8 @@ Its NOTICE reads:
                                 radii, spacing and fonts changed; spinners removed; a FILES eyebrow;
                                 corral-header counted as a header that shows the file; ⌘P and ⌘K
                                 glue in main.js; mod.json title; the viewer's git status and diff
-                                run with fsmonitor, hooks, external diff and filters off
+                                run with fsmonitor, hooks, external diff and filters off; web pictures only
+                                from public hosts, and curl limited to http(s) (files/shell/posix.js)
   - tests/files.test.cjs,
     tests/files-shell.test.cjs  modified: paths and names; Corral's ui.js stood in; the key read
                                 from Corral's keys.json section; titles matched case-insensitively

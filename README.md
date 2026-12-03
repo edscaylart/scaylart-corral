@@ -128,7 +128,7 @@ Mods are trusted code. Corral:
 - in the PRs panel, only on a click: posts comments and replies, resolves threads, merges, closes or reopens a PR, requests reviews, fetches PR heads and creates git worktrees and branches, writes `branch.<name>.herdr-pr` to git config, and sends messages to agents;
 - runs `hc` to read the focused terminal (to find issue numbers and an agent's question) and to send text to an agent when you click "Send failure to agent" or "Ask agent to write it";
 - runs `ps` to match agents to accounts;
-- in the Files panel: lists folders with `sh`, finds editors with Spotlight, opens files in your editor, default app or Finder on a click, and downloads a Markdown file's web pictures with `curl` into `mods/corral-files/.cache/` (kept a day);
+- in the Files panel: lists folders with `sh`, finds editors with Spotlight, opens files in your editor, default app or Finder on a click, and downloads a Markdown file's web pictures with `curl` (http and https only, never from this computer or the local network) into `mods/corral-files/.cache/` (kept a day);
 - reads the Claude Code and Codex files named above;
 - writes only under `~/.config/herdr-app/data/corral/` and the Files viewer's picture cache, `mods/corral-files/.cache/`.
 

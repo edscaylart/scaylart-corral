@@ -27,6 +27,23 @@ import { TEXT, FileIcon, IconButton, Markdown, Message, MenuButton, TextButton, 
 
 // Corral: status and diff read the index, which can run a repository's core.fsmonitor command;
 // these turn that, hooks, external diff and diff drivers off (as Corral's SAFE_GIT does).
+// Corral: a Markdown file is anyone's text, so its pictures load only from public web hosts: not
+// this computer, the local network or link-local addresses, named or as numbers.
+// shortcut: checks the written host only, not what DNS answers; resolve first if that matters.
+export function publicWebUrl(url) {
+  const host = /^https?:\/\/(?:[^@/?#]*@)?(\[[^\]]*\]|[^:/?#]*)/i.exec(String(url))?.[1]?.toLowerCase().replace(/\.$/, "");
+  if (!host) return false;
+  if (/^\[/.test(host)) return !/^\[(::1?|::ffff:.*|f[cd].*|fe[89ab].*)\]$/.test(host);
+  if (host === "localhost" || /\.(localhost|local|internal|lan|home\.arpa)$/.test(host)) return false;
+  if (!host.includes(".") || /^[0-9.]+$|^0x/.test(host)) {
+    const m = /^(\d+)\.(\d+)\.(\d+)\.(\d+)$/.exec(host);
+    if (!m) return false; // a bare name or an IP written as one number or in hex
+    const [a, b] = [Number(m[1]), Number(m[2])];
+    return !(a === 0 || a === 10 || a === 127 || a >= 224 || (a === 100 && b >= 64 && b < 128) || (a === 169 && b === 254) || (a === 172 && b >= 16 && b < 32) || (a === 192 && b === 168));
+  }
+  return true;
+}
+
 const VIEWER_GIT = ["--no-optional-locks", "-c", "core.fsmonitor=false", "-c", "core.untrackedCache=false", "-c", "core.hooksPath=/dev/null", "-c", "diff.external="];
 
 const CHAR_WIDTH = 0.62; // Of the code font's size, to size the sideways scroll.
@@ -551,6 +568,10 @@ export const viewerMethods = {
       const key = url ?? path;
       if (!key || this.markdownCopying.has(key) || (path && file.on) || (url && this.markdownShown.has(key))) continue;
       this.markdownCopying.add(key);
+      if (url && !publicWebUrl(url)) {
+        this.markdownCopying.delete(key);
+        continue;
+      }
       if (url) {
         const base = absolute(`${CACHE}/${webName(url)}`);
         cx.spawn(async (cx) => {

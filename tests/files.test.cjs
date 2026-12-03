@@ -18,7 +18,7 @@ const source = `const { highlightLines, tokenizeLine, syntaxColors, languageOf: 
     .replace(/^export /gm, '')
     // Corral: views/ui.js builds theme() from Corral's tokens; these tests use their own stand-in.
     .replace(/^function theme\(\) \{/m, 'function corralTheme() {')
-  + '\nObject.assign(globalThis, { parseStatus, markKey, holdsChange, parseHunks, buildRows, highlightLines, tokenizeLine, lexerLanguage, viewable, languageOf, sortEntries, markdownBlocks, frontMatter, resolvePath, isMarkdown, MAX_CHARS, indexOf, findMatches, matchRows, foldersTo, MAX_INDEXED, MAX_MATCHES, COPY_IMAGE, PER_FOLDER, expandTabs, fileLinesOf });';
+  + '\nObject.assign(globalThis, { parseStatus, markKey, holdsChange, parseHunks, buildRows, highlightLines, tokenizeLine, lexerLanguage, viewable, languageOf, sortEntries, markdownBlocks, frontMatter, resolvePath, isMarkdown, MAX_CHARS, indexOf, findMatches, matchRows, foldersTo, MAX_INDEXED, MAX_MATCHES, COPY_IMAGE, PER_FOLDER, expandTabs, fileLinesOf, publicWebUrl });';
 
 const TREE = { '/repo': [['d', 'src'], ['f', 'b.md'], ['f', 'a.md']], '/repo/src': [['f', 'main.go']] };
 
@@ -2659,4 +2659,12 @@ test('with no tab shown, the tree takes a terminal in the space, not a pane from
   h.mod.place = null;
   h.tick();
   assert.equal(h.mod.root, '/repo/src');
+});
+
+test('Corral: Markdown pictures load only from public web hosts', async () => {
+  const { context: m } = await ready();
+  for (const u of ['https://img.shields.io/badge/x.svg', 'http://example.com/a.png', 'https://1.1.1.1/a.png', 'https://[2606:4700::1111]/a.png'])
+    assert.equal(m.publicWebUrl(u), true, u);
+  for (const u of ['http://localhost:8080/a', 'http://127.0.0.1/a', 'http://10.0.0.5/a', 'http://192.168.1.1/a', 'http://172.20.0.1/a', 'http://169.254.169.254/latest', 'http://[::1]/a', 'http://[fd00::1]/a', 'http://2130706433/a', 'http://0x7f000001/a', 'http://router/a', 'http://nas.local/a', 'http://app.localhost/a', 'file:///etc/passwd', 'ftp://example.com/a', 'http://0.0.0.0/a'])
+    assert.equal(m.publicWebUrl(u), false, u);
 });

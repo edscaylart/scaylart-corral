@@ -142,7 +142,7 @@ test('pickFetchImage keeps the POSIX curl script and bounds PowerShell downloads
   assert.deepEqual(posix.args.slice(2), ['fetch-image', url, '/app/mods/corral-files/.cache/web-123']);
   assert.equal(posix.args[1], `for c in "$2".*; do case "$c" in *.part) continue;; esac; [ -f "$c" ] && [ -n "$(find "$c" -mmin -1440)" ] && { printf %s "$c"; exit 0; }; done
 mkdir -p -- "$(dirname -- "$2")" && t="$2.part" || exit 1
-type=$(curl -fsSL --max-time 20 --max-filesize 5000000 -o "$t" -w '%{content_type}' -- "$1") || exit 1
+type=$(curl -fsSL --max-time 20 --max-filesize 5000000 --proto '=http,https' --proto-redir '=http,https' -o "$t" -w '%{content_type}' -- "$1") || exit 1
 case "$type" in *svg*) e=svg;; *png*) e=png;; *jpeg*|*jpg*) e=jpg;; *gif*) e=gif;; *webp*) e=webp;; *) exit 1;; esac
 mv -f -- "$t" "$2.$e" && printf %s "$2.$e"`);
   const win = pickFetchImage(url, 'C:\\app\\.cache\\web-123', 'windows');
