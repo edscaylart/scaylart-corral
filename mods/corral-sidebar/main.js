@@ -15,7 +15,7 @@ import { v_flex, h_flex, InputState, Input } from "gpui-base";
 import { spaces, machines, agents, terminals, panes, run, openOverlay, closeOverlay, shared, props, nextCommand, appHome, readTextFile, writeTextFile, setAgentOrder } from "herdr";
 import * as model from "./model.js";
 import * as alias from "./alias.js";
-import { tk, FONT, icon, mark, programIcon, WORD, eyebrow, iconButton, hidden, primary, secondary, accountName } from "./ui.js";
+import { tk, FONT, icon, mark, programIcon, WORD, eyebrow, iconButton, hidden, primary, secondary, accountName, allAgents, openSub } from "./ui.js";
 import { folderColor, summary, subSummary, ago, urgent, initials, tileColor } from "./logic.js";
 
 const MOD = "corral-sidebar";
@@ -99,14 +99,15 @@ export default class Sidebar extends View {
   // ---------- data ----------
 
   facts() {
-    const all = agents();
+    // all: the pane agents and their hc subagents (allAgents), for counts and summaries.
+    const all = allAgents();
     const terms = terminals();
     const live = terms.filter((t) => t.state === "live");
     const paned = new Set(panes().map((p) => p.terminal).filter(Boolean));
     const parentOf = Object.fromEntries(live.map((t) => [t.address, t.parent ?? null]));
     const isSub = (addr) => Boolean(parentOf[addr]) && !paned.has(addr);
     const subsOf = (addr) => live.filter((t) => t.parent === addr && !paned.has(t.address));
-    return { all, top: all.filter((a) => !isSub(a.address)), subsOf };
+    return { all, top: agents().filter((a) => !isSub(a.address)), subsOf };
   }
 
   name(a) {
@@ -138,7 +139,7 @@ export default class Sidebar extends View {
         .child(eyebrow("Waiting on you", c.muted))
         .child(div().font_family(FONT.body).text_size(13).text_color(c.muted).child("Nothing is waiting on you"));
     }
-    return div().id("waiting").mx(12).mt(12).h(84).relative().overflow_hidden().bg(c.brand)
+    return div().id("waiting").mx(12).mt(12).h(96).relative().overflow_hidden().bg(c.brand)
       .hover((s) => s.bg(c.brandHover)).on_click(() => run("corral-top.next-waiting"))
       .child(div().absolute().right(-6).top(-34).font_family(FONT.head).font_bold().text_size(128).text_color(c.onBrand).opacity(0.14).child(String(n)))
       .child(v_flex().absolute().left(12).top(12).gap(6)
@@ -219,7 +220,7 @@ export default class Sidebar extends View {
       .hover((s) => s.bg(c.raised)).on_click((_e, cx) => { toggle(); cx.notify(); })
       .child(icon(open ? "chevron-down" : "chevron-right", 12, c.muted))
       .child(div().font_family(FONT.mono).font_semibold().text_size(11).text_color(c.accent).child("hc"))
-      .child(div().flex_1().min_w(0).truncate().font_family(FONT.mono).font_medium().text_size(11).text_color(c.muted).child(subSummary(subs.map((t) => t.status))));
+      .child(div().flex_1().min_w(0).truncate().font_family(FONT.mono).font_medium().text_size(11).text_color(subs.some((t) => t.status === "blocked") ? c.accent : c.muted).child(subSummary(subs.map((t) => t.status))));
     if (!open) return [head];
     const rows = subs.map((t) => {
       const raw = t.name || t.address;
@@ -234,16 +235,9 @@ export default class Sidebar extends View {
   }
 
   openSub(address, parent) {
-    openOverlay({
-      kind: "window", key: `corral-sub-${address}`, width: 0.62, height: 0.62,
-      layout: {
-        type: "column", children: [
-          { type: "block", size: { px: 40 }, content: { mod: "corral-sub", props: { terminal: address, parent: parent.address, parentName: this.name(parent) } } },
-          { type: "block", content: { terminal: address } },
-        ],
-      },
-    });
+    openSub(address, parent.address, this.name(parent));
   }
+
 
   footer() {
     const c = tk();
@@ -269,7 +263,7 @@ export default class Sidebar extends View {
 
     const spaceBlock = (s, depth) => {
       const mine = top.filter((x) => x.space === s.id);
-      rows.push(this.spaceRow(s, depth, mine.map((a) => a.status).sort(urgent)));
+      rows.push(this.spaceRow(s, depth, all.filter((x) => x.space === s.id).map((a) => a.status).sort(urgent)));
       for (const a of this.folded.has(s.id) ? [] : mine) {
         order.push(a.address);
         const tab = s.tabs.find((t) => t.id === a.tab);

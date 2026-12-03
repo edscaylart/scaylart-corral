@@ -11,7 +11,7 @@ import { View, div } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
 import { agents, spaces, panes, shared, setShared, run, exec, hc, appHome, window, layout, nextCommand, checking } from "herdr";
 import * as alias from "./alias.js";
-import { tk, FONT, icon, eyebrow, mono, heading, mark, WORD, primary, secondary, iconButton, tag, hidden, ago, accountName, folderName } from "./ui.js";
+import { tk, FONT, icon, eyebrow, mono, heading, mark, WORD, primary, secondary, iconButton, tag, hidden, ago, accountName, folderName, allAgents, goToAgent } from "./ui.js";
 import { parseHistory, stats, lastHours, minutes, folderShort, folderColor, ci, CI_WORD, runOutText, suggestSwitch } from "./logic.js";
 
 const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
@@ -78,7 +78,7 @@ export default class Dash extends View {
   // "Its question": the last line with a "?" in the agent's last 40 lines, else its last line.
   loadQuestions(cx) {
     const since = shared("corral.since") ?? {};
-    for (const a of agents().filter((x) => x.status === "blocked")) {
+    for (const a of allAgents().filter((x) => x.status === "blocked")) {
       const key = `${a.address}:${since[a.address]?.at ?? ""}`;
       if (this.questions[a.address]?.key === key || a.address.includes("/")) continue;
       this.questions[a.address] = { key, text: "" };
@@ -189,8 +189,7 @@ export default class Dash extends View {
   }
 
   goTo(a) {
-    run("layout.select", { stack: "view", child: "spaces" });
-    run("agent.focus", { terminal: a.address });
+    goToAgent(a);
   }
 
   needsYou(list) {
@@ -346,7 +345,7 @@ export default class Dash extends View {
     if (memo !== this.memo) { this.memo = memo; this.st = stats(this.events, live, now, (f) => keepFolder(f)); }
     const st = this.st;
     const list = agents().filter((a) => keepSpace(a.space));
-    const blocked = list.filter((a) => a.status === "blocked");
+    const blocked = allAgents().filter((a) => keepSpace(a.space) && a.status === "blocked"); // with hc subagents
     const working = list.filter((a) => a.status === "working");
     const prs = this.prs.filter((p) => p.spaces.some(keepSpace));
     const failing = prs.filter((p) => p.ci.state === "failed").length;

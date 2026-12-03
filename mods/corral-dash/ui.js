@@ -4,7 +4,7 @@
 
 import { div, svg, image } from "gpui-kit";
 import { h_flex } from "gpui-base";
-import { settings, shared } from "herdr";
+import { settings, shared, agents, terminals, panes, run, openOverlay } from "herdr";
 export { ago } from "./logic.js";
 import * as alias from "./alias.js";
 
@@ -151,4 +151,46 @@ export function keyLabel(keys) {
   const parts = keys.split("-");
   const key = parts.pop();
   return parts.map((p) => names[p] ?? p).join("") + (key.length === 1 ? key.toUpperCase() : key);
+}
+
+// Herdr's agents() lists only agents shown in a pane. An `hc` subagent (a live terminal with a
+// parent and no pane) needs you just as much, so every "needs you" count, the badge, ⌘J and the
+// Dashboard read this: the pane agents, then each subagent shaped like one, with `sub: true`
+// and `parent`, in its parent's space and tab. The parent's seq plus a fraction keeps ⌘J's order.
+export function allAgents() {
+  const list = agents();
+  const byAddr = Object.fromEntries(list.map((a) => [a.address, a]));
+  const paned = new Set(panes().map((p) => p.terminal).filter(Boolean));
+  const subs = terminals()
+    .filter((t) => t.state === "live" && t.parent && !paned.has(t.address) && byAddr[t.parent])
+    .map((t, i) => {
+      const p = byAddr[t.parent];
+      return {
+        ...p, address: t.address, status: t.status ?? "idle", pane: null, focused: false, sub: true, parent: t.parent,
+        pane_name: t.name || t.address, title: t.name || t.address, seq: p.seq + (i + 1) / 1000,
+        parent_name: p.pane_name ?? (p.tab_name && !/^\d+$/.test(p.tab_name) ? p.tab_name : p.program?.name ?? p.address),
+      };
+    });
+  return [...list, ...subs];
+}
+
+// A subagent's terminal in a window over the tab, its parent's tab staying active (the sidebar's
+// click does the same).
+export function openSub(address, parent, parentName) {
+  openOverlay({
+    kind: "window", key: `corral-sub-${address}`, width: 0.62, height: 0.62,
+    layout: {
+      type: "column", children: [
+        { type: "block", size: { px: 40 }, content: { mod: "corral-sub", props: { terminal: address, parent, parentName } } },
+        { type: "block", content: { terminal: address } },
+      ],
+    },
+  });
+}
+
+// Go to an agent from allAgents(): its pane, or for a subagent its parent's pane and its window.
+export function goToAgent(a) {
+  run("layout.select", { stack: "view", child: "spaces" });
+  run("agent.focus", { terminal: a.sub ? a.parent : a.address });
+  if (a.sub) openSub(a.address, a.parent, a.parent_name);
 }

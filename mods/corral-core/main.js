@@ -17,6 +17,7 @@
 
 import { View, div } from "gpui-kit";
 import { agents, appHome, checking, exec, focused, home, layout, readTextFile, setShared, shared, spaces, watchFolder, window } from "herdr";
+import { allAgents } from "./ui.js";
 import { parseConfig, parsePs, accountFor, track, parseStatus, SAFE_GIT, gitArgs, filterNames, ci, expand, claudeFromStatusline, claudeFromJson, codexFromLines, newest, windowView } from "./logic.js";
 
 const PR_FIELDS = "number,title,author,headRefName,isDraft,reviewDecision,statusCheckRollup,updatedAt,url,closingIssuesReferences";
@@ -209,8 +210,9 @@ export default class Core extends View {
     if (poke !== this.poke) { const first = this.poke === undefined; this.poke = poke; if (!first) this.repo(cx, true); }
     this.repo(cx, false);
     const tabs = Object.fromEntries(spaces().flatMap((s) => s.tabs.map((t) => [t.id, t])));
-    const list = agents().map((a) => {
-      const t = tabs[a.tab];
+    // With hc subagents (allAgents), so "longest wait" and history cover them; their tab is the parent's.
+    const list = allAgents().map((a) => {
+      const t = a.sub ? null : tabs[a.tab];
       return { address: a.address, status: a.status, hint: (a.status === "working" ? t?.working_since : t?.changed_at) ?? undefined };
     });
     const { map, moves } = track(this.since, list, Date.now());

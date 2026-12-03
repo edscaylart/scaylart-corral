@@ -6,7 +6,7 @@ import { View, div } from "gpui-kit";
 import { h_flex } from "gpui-base";
 import { agents, spaces, shared, updates, run } from "herdr";
 import * as alias from "./alias.js";
-import { tk, FONT, icon, hidden, accountName } from "./ui.js";
+import { tk, FONT, icon, hidden, accountName, allAgents } from "./ui.js";
 import { CI_WORD } from "./logic.js";
 
 export default class Status extends View {
@@ -17,7 +17,7 @@ export default class Status extends View {
     const prs = shared("corral.prs");
     const usage = shared("corral.usage");
     const list = agents();
-    const need = list.filter((a) => a.status === "blocked").length;
+    const need = allAgents().filter((a) => a.status === "blocked").length; // subagents count too
     const branch = repo?.branch ?? space?.branch ?? null;
     const pr = prs?.root === repo?.root ? prs?.open?.find((p) => p.branch === branch) : null;
     const core = updates()?.core?.version;

@@ -5,8 +5,9 @@
 
 import { View, div } from "gpui-kit";
 import { h_flex } from "gpui-base";
-import { agents, run, layout, window, openOverlay, nextCommand, settings, setBadge, shared, setShared } from "herdr";
-import { tk, FONT, icon, primary, mono } from "./ui.js";
+import { agents, run, layout, window, openOverlay, nextCommand, settings, setBadge, shared, setShared, notify, checking } from "herdr";
+import * as alias from "./alias.js";
+import { tk, FONT, icon, primary, mono, hidden, allAgents, goToAgent } from "./ui.js";
 
 function find(node, id) {
   if (node?.id === id) return node;
@@ -51,11 +52,28 @@ export default class Top extends View {
   }
 
   jump(pick = waiting) {
-    const list = agents();
-    const next = nextWaiting(list, list.find((a) => a.focused)?.address, pick);
+    const list = allAgents();
+    const next = nextWaiting(list, this.lastJump ?? list.find((a) => a.focused)?.address, pick);
     if (!next) return;
+    this.lastJump = next.address;
+    if (next.sub) return goToAgent(next);
     this.view("spaces");
     run("agent.focus", { terminal: next.address });
+  }
+
+  // Herdr notifies when a pane agent needs you, but not for an hc subagent: say it here, once each
+  // time one starts waiting. A click goes to the next agent waiting (⌘J).
+  tellSubs(all) {
+    const now = new Set(all.filter((a) => a.sub && a.status === "blocked").map((a) => a.address));
+    if (this.blockedSubs && !checking()) {
+      for (const a of all) {
+        if (!now.has(a.address) || this.blockedSubs.has(a.address)) continue;
+        const name = hidden() ? alias.title(a.pane_name) : a.pane_name;
+        const parent = hidden() ? alias.title(a.parent_name) : a.parent_name;
+        notify({ title: `${name} needs you`, body: `Subagent of ${parent}`, level: "warning", action: { name: "corral-top.next-waiting" } });
+      }
+    }
+    this.blockedSubs = now;
   }
 
   search() {
@@ -70,8 +88,10 @@ export default class Top extends View {
     const c = tk();
     const root = layout();
     const shown = find(root, "view")?.active ?? "spaces";
-    const need = waiting(agents()).length;
+    const all = allAgents();
+    const need = waiting(all).length;
     const done = finished(agents()).length;
+    this.tellSubs(all);
     const badge = need ? String(need) : null;
     if (badge !== this.badge) { this.badge = badge; setBadge(badge); }
     const w = window();
